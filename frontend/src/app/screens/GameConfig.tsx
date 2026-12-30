@@ -106,8 +106,8 @@ export default function GameConfig() {
       ...current,
       cardRules: { ...current.cardRules, [String(value)]: rule }
     }));
-    // Other rules leave the switch as the player set it.
-    if (turnsOnAlwaysPlayable(rule)) setAlwaysPlayable(value, true);
+    // The switch follows the chosen rule; the player can still change it afterwards.
+    setAlwaysPlayable(value, turnsOnAlwaysPlayable(rule));
   };
 
   const selectDeckCount = (decksCount: 1 | 2) => {
