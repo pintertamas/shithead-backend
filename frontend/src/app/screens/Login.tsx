@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { clearAuth } from "../auth/useAuth";
 import { clearAccountDeleted, isAccountDeleted } from "../auth/accountDeleted";
+import { loadSignInFonts } from "../lib/tableLook";
+import kingUrl from "../assets/king.webp";
 import "../styles/login.css";
 
 const domain = import.meta.env.VITE_COGNITO_DOMAIN;
@@ -41,23 +43,28 @@ function GoogleLogo() {
   );
 }
 
-function CardFace({ rank, suit, className }: { rank: string; suit: string; className?: string }) {
-  const isRed = suit === "♥" || suit === "♦";
-  const classes = ["login-card", isRed ? "is-red" : "", className ?? ""].filter(Boolean).join(" ");
-  // U+FE0E forces the text presentation of the suit so iOS does not swap in an emoji glyph.
-  const glyph = `${suit}︎`;
+// One card per design. U+FE0E keeps iOS from swapping the suit for an emoji.
+const BANDS = [
+  { look: "round", rank: "A", suit: "\u2660\uFE0E" },
+  { look: "oldschool", rank: "K", suit: "\u2665\uFE0E" },
+  { look: "modern", rank: "Q", suit: "\u2663\uFE0E" },
+  { look: "chunky", rank: "J", suit: "\u2666\uFE0E" }
+];
+
+/** The picture on the sign-in screens: a slice of every table design, each with a card from it. */
+export function SignInBands() {
+  useEffect(() => { loadSignInFonts(); }, []);
   return (
-    <span className={classes}>
-      <span className="login-card-corner">
-        {rank}
-        <span>{glyph}</span>
-      </span>
-      <span className="login-card-pip">{glyph}</span>
-      <span className="login-card-corner login-card-corner-end">
-        {rank}
-        <span>{glyph}</span>
-      </span>
-    </span>
+    <div className="login-bands" aria-hidden="true">
+      {BANDS.map(({ look, rank, suit }) => (
+        <span key={look} className={`login-band is-${look}`}>
+          <span className="login-card">
+            <b>{rank}<i>{suit}</i></b>
+            <i className="login-card-pip">{suit}</i>
+          </span>
+        </span>
+      ))}
+    </div>
   );
 }
 
@@ -108,23 +115,13 @@ export default function Login() {
 
   return (
     <main className="login-screen fade-in">
-      <div className="login-decor" aria-hidden="true">
-        <CardFace className="login-deco login-deco-a" rank="A" suit={"♠"} />
-        <CardFace className="login-deco login-deco-b" rank="10" suit={"♦"} />
-        <CardFace className="login-deco login-deco-c" rank="Q" suit={"♣"} />
-        <span className="login-card login-card-back login-deco login-deco-d" />
+      <div className="login-art">
+        <SignInBands />
+        <img className="login-king" src={kingUrl} alt="" width="600" height="600" />
       </div>
 
-      <section className="login-panel glass" aria-labelledby="login-title">
-        <div className="login-hand" aria-hidden="true">
-          <span className="login-card login-card-back login-hand-left" />
-          <CardFace className="login-hand-center" rank="K" suit={"♥"} />
-          <CardFace className="login-hand-right" rank="A" suit={"♠"} />
-        </div>
-
-        <p className="login-kicker">Card game</p>
+      <section className="login-panel" aria-labelledby="login-title">
         <h1 id="login-title" className="login-title">Shithead</h1>
-        <span className="login-rule" aria-hidden="true" />
         <p className="login-lede">
           Sign in to start a table or join your friends, and climb the leaderboard.
         </p>

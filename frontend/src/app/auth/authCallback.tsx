@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { saveAuth, loadAuth } from "./useAuth";
 import { requestLoginSound } from "../lib/fartSound";
+import { SignInBands } from "../screens/Login";
 import "../styles/login.css";
 
 const domain = import.meta.env.VITE_COGNITO_DOMAIN;
@@ -199,7 +200,8 @@ export default function AuthCallback() {
   if (errorMsg) {
     return (
       <main className="auth-screen fade-in">
-        <section className="auth-panel glass" role="alert" aria-labelledby="auth-error-title">
+        <SignInBands />
+        <section className="auth-panel" role="alert" aria-labelledby="auth-error-title">
           <p className="login-kicker">Shithead</p>
           <span className="auth-error-mark" aria-hidden="true">!</span>
           <h1 id="auth-error-title" className="auth-title">We could not sign you in</h1>
@@ -214,7 +216,8 @@ export default function AuthCallback() {
 
   return (
     <main className="auth-screen fade-in">
-      <section className="auth-panel glass" role="status" aria-live="polite">
+      <SignInBands />
+      <section className="auth-panel" role="status" aria-live="polite">
         <p className="login-kicker">Shithead</p>
         <span className="auth-spinner" aria-hidden="true" />
         <h1 className="auth-title">Signing you in...</h1>

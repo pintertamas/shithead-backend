@@ -19,8 +19,16 @@ const MAX_DRAWS = 4;
 const DEFAULT_CARD_SIZE = { width: 52, height: 73 };
 const EASING = "cubic-bezier(0.22, 0.8, 0.3, 1)";
 
-type Point = { x: number; y: number };
+export type Point = { x: number; y: number };
 type Size = { width: number; height: number };
+
+/** Draws the flights itself instead of the overlay: the 3D table. Points are in the browser window. */
+export type CardStage = {
+  fly: (card: Card | null, from: Point, to: Point, delay: number, duration: number) => void;
+  burn: (card: Card, at: Point, index: number, delay: number, duration: number) => void;
+};
+let stage: CardStage | null = null;
+export function setCardStage(next: CardStage | null) { stage = next; }
 
 export function prefersReducedMotion() {
   return typeof window !== "undefined"
@@ -122,6 +130,11 @@ function runOnLayer(layer: HTMLElement, el: HTMLElement, keyframes: Keyframe[], 
 
 /** A card (or card back) that travels from one table point to another. */
 function flyCard(layer: HTMLElement, card: Card | null, size: Size, from: Point, to: Point, delay: number, duration: number) {
+  if (stage) {
+    const { left, top } = layer.getBoundingClientRect();
+    stage.fly(card, { x: from.x + left, y: from.y + top }, { x: to.x + left, y: to.y + top }, delay, duration);
+    return;
+  }
   const startX = from.x - size.width / 2;
   const startY = from.y - size.height / 2;
   const endX = to.x - size.width / 2;
@@ -136,6 +149,11 @@ function flyCard(layer: HTMLElement, card: Card | null, size: Size, from: Point,
 
 /** A card that flashes and fades out where the discard pile was (burned pile). */
 function burnCard(layer: HTMLElement, card: Card, size: Size, at: Point, index: number, count: number, delay: number) {
+  if (stage) {
+    const { left, top } = layer.getBoundingClientRect();
+    stage.burn(card, { x: at.x + left, y: at.y + top }, index, delay, BURN_MS);
+    return;
+  }
   const spread = index - (count - 1) / 2;
   const x = at.x - size.width / 2 + spread * 3;
   const y = at.y - size.height / 2 - Math.abs(spread);

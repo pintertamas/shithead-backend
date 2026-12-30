@@ -7,12 +7,14 @@ import { markAccountDeleted } from "../auth/accountDeleted";
 import { deleteAccount } from "../api/profile";
 import { useProfileQuery, useUpdateProfileMutation } from "../data/queries";
 import { clearAppCache } from "../data/queryClient";
-import { TABLE_CHOICE_NOTE, TablePicker } from "../components/TableSwitcher";
-import { changeLook } from "../lib/tableLook";
+import { changeLook, TABLE_CHOICE_NOTE, TablePicker } from "../components/TableSwitcher";
+import { useTableLook, useTableSettings } from "../lib/tableLook";
 
 export default function Profile() {
   const { token, logout } = useAuth();
   const { data: profile = null, error: profileError } = useProfileQuery(token);
+  const look = useTableLook();
+  const { extraTables } = useTableSettings();
   const updateMutation = useUpdateProfileMutation(token);
   // Null until the user edits the field, so a background refresh never overwrites what they are typing.
   const [draft, setDraft] = useState<string | null>(null);
@@ -101,13 +103,15 @@ export default function Profile() {
           </button>
         </form>
 
-        <section className="glass card">
-          <h3 className="title">Your table</h3>
-          <p style={{ color: "var(--ink-dim)" }}>Used in every game you play on this device. {TABLE_CHOICE_NOTE}</p>
-          <TablePicker onPick={(look) => {
-            changeLook(look).catch(() => setError("That table couldn't load. Check your connection and try again."));
-          }} />
-        </section>
+        {extraTables && (
+          <section className="glass card">
+            <h3 className="title">Your table</h3>
+            <p style={{ color: "var(--ink-dim)" }}>{TABLE_CHOICE_NOTE}</p>
+            <TablePicker look={look} onPick={(look) => {
+              changeLook(look).catch(() => setError("That table couldn't load. Check your connection and try again."));
+            }} />
+          </section>
+        )}
 
         <section className="glass card danger-zone">
           <h3 className="title">Delete account</h3>

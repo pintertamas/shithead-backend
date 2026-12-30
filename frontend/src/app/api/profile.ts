@@ -1,8 +1,11 @@
+import type { TableSettings } from "../lib/tableLook";
 import { apiFetch, throwForError } from "./client";
 
 export type UserProfile = {
   username: string;
   canClearGames: boolean;
+  /** Missing when the server could not read them. */
+  tables?: TableSettings;
 };
 
 export async function fetchProfile(token: string): Promise<UserProfile> {

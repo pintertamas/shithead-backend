@@ -4,7 +4,10 @@ import { clearAllGames } from "../api/profile";
 import { useAuth } from "../auth/useAuth";
 import ErrorAlert, { SuccessAlert } from "../components/ErrorAlert";
 import { AdminRowsSkeleton } from "../components/Skeleton";
-import { invalidateGames, useAdminUsersQuery, useSetUserBlockedMutation } from "../data/queries";
+import { TablePicker } from "../components/TableSwitcher";
+import { invalidateGames, useAdminUsersQuery, useSaveTableSettingsMutation, useSetUserBlockedMutation } from "../data/queries";
+import { useTableSettings, type TableSettings } from "../lib/tableLook";
+import "../styles/rule-list.css";
 import "../styles/admin.css";
 import "../styles/admin-mobile.css";
 import "../styles/admin-user-email.css";
@@ -225,6 +228,8 @@ export default function Admin() {
         </>
       )}
 
+      <TableSettingsCard token={token} onError={setError} onNotice={setNotice} />
+
       <section className="glass card admin-maintenance" aria-labelledby="admin-maintenance-title">
         <h3 className="title" id="admin-maintenance-title">Game Maintenance</h3>
         <p className="admin-dialog-text">
@@ -288,6 +293,61 @@ export default function Admin() {
         </div>
       )}
     </div>
+  );
+}
+
+type TableSettingsCardProps = {
+  token: string;
+  onError: (message: string | null) => void;
+  onNotice: (message: string | null) => void;
+};
+
+/** The extra tables on or off, and the table for players who haven't picked one. Nothing changes for players until Save. */
+function TableSettingsCard({ token, onError, onNotice }: TableSettingsCardProps) {
+  const saved = useTableSettings();
+  const saveMutation = useSaveTableSettingsMutation(token);
+  const [draft, setDraft] = useState<TableSettings | null>(null);
+  const settings = draft ?? saved;
+  const saving = saveMutation.isPending;
+
+  const save = async () => {
+    onError(null);
+    onNotice(null);
+    try {
+      await saveMutation.mutateAsync(settings);
+      setDraft(null);
+      onNotice(settings.extraTables ? "Table settings saved." : "Extra tables are off. Everyone plays on Classic.");
+    } catch (cause) {
+      onError(messageOf(cause, "Couldn't save the table settings."));
+    }
+  };
+
+  return (
+    <section className="glass card admin-maintenance" aria-labelledby="admin-tables-title">
+      <h3 className="title" id="admin-tables-title">Tables</h3>
+      <label className="admin-switch">
+        <span>Extra tables</span>
+        <input
+          className="rules-toggle"
+          type="checkbox"
+          role="switch"
+          checked={settings.extraTables}
+          disabled={saving}
+          onChange={(event) => setDraft({ ...settings, extraTables: event.target.checked })}
+        />
+      </label>
+      {settings.extraTables ? (
+        <>
+          <p className="admin-dialog-text">Default table, for players who haven't picked one themselves.</p>
+          <TablePicker look={settings.defaultLook} onPick={(defaultLook) => setDraft({ ...settings, defaultLook })} />
+        </>
+      ) : (
+        <p className="admin-dialog-text">Everyone plays on Classic. Players get their own table back when you turn this on again.</p>
+      )}
+      <button className="button" type="button" onClick={save} disabled={!draft || saving}>
+        {saving ? "Saving…" : "Save for everyone"}
+      </button>
+    </section>
   );
 }
 

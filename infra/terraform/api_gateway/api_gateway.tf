@@ -667,6 +667,8 @@ resource "aws_api_gateway_deployment" "deployment" {
       aws_api_gateway_integration.get_admin_users.id,
       aws_api_gateway_integration.post_admin_user_block.id,
       aws_api_gateway_integration.post_admin_user_unblock.id,
+      aws_api_gateway_integration.put_admin_tables.id,
+      aws_api_gateway_integration.options_admin_tables.id,
       aws_api_gateway_integration.get_games.id,
       aws_api_gateway_integration.options_admin_users.id,
       aws_api_gateway_integration.options_admin_user_block.id,

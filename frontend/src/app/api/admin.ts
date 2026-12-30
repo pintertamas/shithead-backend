@@ -1,3 +1,4 @@
+import type { TableSettings } from "../lib/tableLook";
 import { apiFetch, throwForError } from "./client";
 
 export type AdminUser = {
@@ -19,4 +20,10 @@ export async function setUserBlocked(token: string, userId: string, blocked: boo
   const action = blocked ? "block" : "unblock";
   const response = await apiFetch(`/admin/users/${encodeURIComponent(userId)}/${action}`, token, { method: "POST" });
   await throwForError(response, `${action} this user`);
+}
+
+export async function saveTableSettings(token: string, settings: TableSettings): Promise<TableSettings> {
+  const response = await apiFetch("/admin/tables", token, { method: "PUT", body: JSON.stringify(settings) });
+  await throwForError(response, "save the table settings");
+  return response.json() as Promise<TableSettings>;
 }

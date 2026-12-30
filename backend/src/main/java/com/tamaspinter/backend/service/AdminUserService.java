@@ -21,6 +21,7 @@ public class AdminUserService {
 
     static final String CLAIM_ROW_PREFIX = "__username__#";
     static final String VOICE_ROW_PREFIX = "__voice_";
+    static final String TABLE_ROW_PREFIX = "__table_";
 
     private final UserProfileRepository userRepo;
     private final UserConnectionService connections;
@@ -84,11 +85,11 @@ public class AdminUserService {
         }
     }
 
-    /** Profiles only: skips username claim rows and voice bookkeeping rows (usage, open markers). */
+    /** Profiles only: skips username claim rows, voice bookkeeping rows (usage, open markers) and the table settings. */
     private static boolean isUserRow(UserProfile profile) {
         String userId = profile.getUserId();
         return userId != null && !userId.startsWith(CLAIM_ROW_PREFIX) && !userId.startsWith(VOICE_ROW_PREFIX)
-                && !EloService.isBotTypeId(userId);
+                && !userId.startsWith(TABLE_ROW_PREFIX) && !EloService.isBotTypeId(userId);
     }
 
     private static AdminUserView toView(UserProfile profile) {

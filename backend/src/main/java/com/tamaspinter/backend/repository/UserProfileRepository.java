@@ -1,6 +1,7 @@
 package com.tamaspinter.backend.repository;
 
 import com.tamaspinter.backend.bot.BotType;
+import com.tamaspinter.backend.model.TableSettings;
 import com.tamaspinter.backend.model.UserProfile;
 import com.tamaspinter.backend.service.EloService;
 import org.springframework.beans.factory.annotation.Value;
@@ -21,6 +22,7 @@ import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
 import software.amazon.awssdk.services.dynamodb.model.DeleteItemRequest;
+import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.PutItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.UpdateItemRequest;
 
@@ -34,6 +36,8 @@ public class UserProfileRepository {
     public static final String LEADERBOARD_PARTITION = "global";
     /** Rating a bot type starts with, like a new player. */
     public static final double BOT_START_RATING = 1000.0;
+    /** One row for all players. No username and no leaderboard_pk, so it is on no index. */
+    private static final String TABLE_SETTINGS_ID = "__table_settings";
     private final DynamoDbTable<UserProfile> table;
     private final DynamoDbEnhancedClient enhancedClient;
     private final UsernameReservationRepository usernameRepository;
@@ -140,6 +144,32 @@ public class UserProfileRepository {
         } catch (ConditionalCheckFailedException e) {
             return false;
         }
+    }
+
+    /** The table design settings, or {@link TableSettings#DEFAULT} until an admin saves some. */
+    public TableSettings tableSettings() {
+        Map<String, AttributeValue> row = dynamoClient.getItem(GetItemRequest.builder()
+                .tableName(tableName)
+                .key(Map.of("user_id", AttributeValue.fromS(TABLE_SETTINGS_ID)))
+                .consistentRead(true)
+                .build()).item();
+        if (row == null || row.isEmpty()) {
+            return TableSettings.DEFAULT;
+        }
+        return new TableSettings(row.get("extra_tables").bool(), new TableSettings.Look(
+                row.get("default_design").s(), row.get("default_color").s(), row.get("default_modern").s()));
+    }
+
+    public void saveTableSettings(TableSettings settings) {
+        dynamoClient.putItem(PutItemRequest.builder()
+                .tableName(tableName)
+                .item(Map.of(
+                        "user_id", AttributeValue.fromS(TABLE_SETTINGS_ID),
+                        "extra_tables", AttributeValue.fromBool(settings.extraTables()),
+                        "default_design", AttributeValue.fromS(settings.defaultLook().design()),
+                        "default_color", AttributeValue.fromS(settings.defaultLook().color()),
+                        "default_modern", AttributeValue.fromS(settings.defaultLook().modern())))
+                .build());
     }
 
     /** All rows of the users table, including username claim rows (callers filter those out). */

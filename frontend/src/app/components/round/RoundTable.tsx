@@ -1,26 +1,22 @@
 import { useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import type { Card, CardSelection, GameStateView, PlayerState } from "../../api/game";
 import { describeEvent } from "../../lib/gameFeed";
+import type { TableDesign } from "../../lib/tableLook";
 import { cardRank, suitSymbol } from "../CardFace";
+import ArenaStage from "../arena/ArenaStage";
 import ChatBubble from "../ChatBubble";
 import Icon from "../Icon";
 import NudgeButton from "../NudgeButton";
 import { reconcileFaceDown, reconcileFaceUp } from "../PlayerPanel";
-import { CardBack, RoundCard } from "./cards";
+import { CardBack, DesignContext, RoundCard, SeatName } from "./cards";
 import { LogList } from "./RoundLog";
-import { handLayout, isOut, opponentsAround, seatPlaces, sideSeats, type SeatPlace } from "./seats";
+import { faceOf, handLayout, initials, isCrowded, isOut, opponentsAround, seatPlaces, sideSeats, type SeatPlace } from "./seats";
 import Sheet from "./Sheet";
 import "../../styles/round-table.css";
 
-const FONT_URL = "https://fonts.googleapis.com/css2?family=Sansita:wght@400;700;900&display=swap";
-if (!document.querySelector(`link[href="${FONT_URL}"]`)) {
-  const link = document.createElement("link");
-  link.rel = "stylesheet";
-  link.href = FONT_URL;
-  document.head.append(link);
-}
-
 export type RoundTableProps = {
+  /** Round draws plain seats and cards; the other designs add pictures, and their stylesheet does the rest. */
+  design: TableDesign;
   phone: boolean;
   state: GameStateView;
   you: PlayerState;
@@ -88,25 +84,25 @@ function MiniStacks({ player }: { player: PlayerState }) {
   );
 }
 
-/** A number at the end ("Beginner Bot 2") is kept apart, so it still shows when the name has to be shortened. */
-function SeatName({ name }: { name: string }) {
-  const [, start, number] = /^(.*\S)(\s+\d+)$/.exec(name) ?? ["", name, ""];
-  return <span className="rt-seat-name"><span>{start}</span>{number && <span>{number}</span>}</span>;
-}
-
-function Seat({ player, place, setup, turn, next, speaking, bubble, onOpen }: {
-  player: PlayerState; place: SeatPlace; setup: boolean; turn: boolean; next: boolean; speaking: boolean;
+function Seat({ design, player, place, order, face, setup, turn, next, speaking, bubble, onOpen }: {
+  design: TableDesign; player: PlayerState; place: SeatPlace; order: number; face: number; setup: boolean; turn: boolean; next: boolean; speaking: boolean;
   bubble?: { text: string; ts: number }; onOpen: () => void;
 }) {
   const out = isOut(player);
   const status = out ? "Out" : setup ? (player.ready ? "Ready" : "Choosing") : `${player.handCount} in hand${next ? ", next" : ""}`;
   return (
-    <div className={`rt-seat rt-seat-${place.zone}${place.zone === "side" && place.x > 50 ? " is-right" : ""}${turn ? " is-turn" : ""}${out ? " is-out" : ""}${speaking ? " is-speaking" : ""}`}
-      style={{ "--x": `${place.x}%`, "--y": `${place.y}%` } as CSSProperties} data-seat-id={player.playerId}>
+    <div className={`rt-seat rt-seat-${place.zone}${place.zone === "side" && place.x > 50 ? " is-right" : ""}${turn ? " is-turn" : ""}${next ? " is-next" : ""}${out ? " is-out" : ""}${speaking ? " is-speaking" : ""}`}
+      style={{ "--x": `${place.x}%`, "--y": `${place.y}%`, "--order": -order } as CSSProperties} data-seat-id={player.playerId}>
       <button type="button" onClick={onOpen}
         aria-label={`${player.username}, ${status}${turn ? ", playing now" : ""}${speaking ? ", speaking" : ""}. Show cards`}>
-        <SeatName name={player.username} />
-        <span className="rt-seat-status">{status}</span>
+        {design === "round" ? <SeatName name={player.username} /> : (
+          <span className="rt-seat-head">
+            <span className="rt-avatar" data-face={face} aria-hidden="true">{design === "oldschool" && initials(player.username)}</span>
+            <SeatName name={player.username} />
+            <span className={`rt-seat-count${setup && player.ready ? " is-ready" : ""}`}>{out ? "Out" : !setup ? player.handCount : player.ready ? "✓" : "…"}</span>
+          </span>
+        )}
+        {design === "round" && <span className="rt-seat-status">{status}</span>}
         <MiniStacks player={player} />
       </button>
       {bubble && <ChatBubble key={bubble.ts} text={bubble.text} />}
@@ -187,16 +183,17 @@ function Hand({ cards, phone, selected, onToggle }: { cards: Card[]; phone: bool
 }
 
 export default function RoundTable(props: RoundTableProps) {
-  const { phone, state, you, seatOrder, setupStage, yourTurn, nextPlayerId, selected, mustPickUp, pending, locked, mixedIncomplete,
+  const { design, phone, state, you, seatOrder, setupStage, yourTurn, nextPlayerId, selected, mustPickUp, pending, locked, mixedIncomplete,
     canSelectFaceUp, canSelectFaceDown, swapCount, canSwap, waitingFor, speakingIds, chatByPlayer, flipNotice, boardRef, fxRef, switcher } = props;
   const [sheet, setSheet] = useState<"pile" | "log" | null>(null);
   const [seatId, setSeatId] = useState<string | null>(null);
   const closeSheet = () => { setSheet(null); setSeatId(null); };
 
   const opponents = opponentsAround(state.players, seatOrder);
-  const places = seatPlaces(opponents.length);
+  const places = seatPlaces(design, opponents.length);
   const sides = sideSeats(opponents.length);
-  const topSeats = opponents.length - sides * 2;
+  const topSeats = design === "round" || design === "oldschool" ? opponents.length - sides * 2 : 0;
+  const crowded = isCrowded(design, opponents.length);
   const current = state.players.find((player) => player.playerId === state.currentPlayerId);
   const hand = you.hand ?? [];
   const youAreOut = !setupStage && isOut(you) && hand.length === 0;
@@ -211,7 +208,7 @@ export default function RoundTable(props: RoundTableProps) {
   const follower = Array.from({ length: order.length - 1 }, (_, step) => order[(ownIndex + step + 1) % order.length]).find((player) => !isOut(player));
   const followerSeat = follower ? opponents.findIndex((player) => player.playerId === follower.playerId) : -1;
   const nextIsLeft = followerSeat >= 0 && places[followerSeat].x < 50;
-  const showArrow = yourTurn && !setupStage && !state.finished && sides <= 1 && opponents.length > 1 && nextPlayerId === follower?.playerId;
+  const showArrow = design !== "chunky" && yourTurn && !setupStage && !state.finished && !crowded && opponents.length > 1 && nextPlayerId === follower?.playerId;
 
   const playCount = selected.length;
   const playable = yourTurn && !pending && !locked && playCount > 0 && !mixedIncomplete;
@@ -230,8 +227,26 @@ export default function RoundTable(props: RoundTableProps) {
     </div>
   );
 
+  const nextPlayer = state.players.find((player) => player.playerId === nextPlayerId);
+  const turn = (
+    <div className={`rt-turn${speakingIds.has(you.playerId) ? " is-speaking" : ""}`}>
+      {chatByPlayer[you.playerId] && <ChatBubble key={chatByPlayer[you.playerId].ts} text={chatByPlayer[you.playerId].text} />}
+      {setupStage ? (
+        <div>
+          <h1>{you.ready ? "You're ready" : "Swap hand cards with cards on the table"}</h1>
+          {(you.ready || !phone) && waitingFor.length > 0 && <p>Waiting for {nameList(waitingFor)}.</p>}
+        </div>
+      ) : (
+        <h1 aria-live="polite">{heading}</h1>
+      )}
+      {design === "chunky" && !setupStage && <p className="rt-said">{latest ? describeEvent(latest) : "Moves and events will show up here."}</p>}
+    </div>
+  );
+
   return (
-    <main className={`rt-board${setupStage ? " is-setup" : ""}${sides > 1 ? " is-crowded" : ""}${topSeats % 2 === 1 ? " has-top-middle" : ""}${topSeats > 2 ? " has-wide-top" : ""}${nextIsLeft ? " is-mirrored" : ""}`} ref={boardRef}>
+    <DesignContext.Provider value={design}>
+    <main className={`rt-board${setupStage ? " is-setup" : ""}${crowded ? " is-crowded" : ""}${topSeats % 2 === 1 ? " has-top-middle" : ""}${topSeats > 2 ? " has-wide-top" : ""}${nextIsLeft ? " is-mirrored" : ""}`} ref={boardRef}>
+      {design === "arena" && <ArenaStage state={state} boardRef={boardRef} />}
       <header className="rt-bar">
         <div className="rt-you">
           <strong>{you.username}</strong>
@@ -247,15 +262,20 @@ export default function RoundTable(props: RoundTableProps) {
         )}
         {switcher}
       </header>
-      {phone && <p className="rt-latest" role="status">{latest ? describeEvent(latest) : "Moves and events will show up here."}</p>}
+      {phone && design !== "chunky" && <p className="rt-latest" role="status">{latest ? describeEvent(latest) : "Moves and events will show up here."}</p>}
 
       <section className="rt-felt" aria-label="Game table">
-        {opponents.map((player, index) => (
-          <Seat key={player.playerId} player={player} place={places[index] ?? places[places.length - 1]} setup={setupStage}
-            turn={!setupStage && !state.finished && player.playerId === state.currentPlayerId}
-            next={!setupStage && player.playerId === nextPlayerId && player.playerId !== state.currentPlayerId}
-            speaking={speakingIds.has(player.playerId)} bubble={chatByPlayer[player.playerId]} onOpen={() => setSeatId(player.playerId)} />
-        ))}
+        <div className="rt-seats" data-rows={Math.ceil(opponents.length / 2)} style={{ "--seats": opponents.length, "--rows": Math.ceil(opponents.length / 2) } as CSSProperties}>
+          {opponents.map((player, index) => (
+            <Seat key={player.playerId} design={design} player={player} place={places[index] ?? places[places.length - 1]} order={index}
+              face={faceOf(seatOrder, player.playerId)} setup={setupStage}
+              turn={!setupStage && !state.finished && player.playerId === state.currentPlayerId}
+              next={!setupStage && player.playerId === nextPlayerId && player.playerId !== state.currentPlayerId}
+              speaking={speakingIds.has(player.playerId)} bubble={chatByPlayer[player.playerId]} onOpen={() => setSeatId(player.playerId)} />
+          ))}
+        </div>
+        {(design === "modern" || design === "chunky" || design === "arena") && <span className="rt-watcher" aria-hidden="true" />}
+        {design === "chunky" && turn}
         {showArrow && (
           <svg className="rt-arrow" viewBox="0 0 80 104" role="img" aria-label={`${follower?.username} plays next`}>
             <path d="M4 96C40 84 58 56 60 10M48 22 60 8l14 12" />
@@ -271,6 +291,16 @@ export default function RoundTable(props: RoundTableProps) {
             <div className="rt-middle">
               <DiscardPile cards={state.discardPile} count={state.discardCount} onOpen={() => setSheet("pile")} />
               {drawPile}
+              {design === "chunky" && (
+                <span className="rt-next">
+                  {nextPlayer && !state.finished && (
+                    <>
+                      <svg viewBox="0 0 80 104" aria-hidden="true" focusable="false"><path d="M4 96C40 84 58 56 60 10M48 22 60 8l14 12" /></svg>
+                      <span>{nextPlayer.isYou ? "You're next" : <><SeatName name={nextPlayer.username} /> next</>}</span>
+                    </>
+                  )}
+                </span>
+              )}
             </div>
           )}
           {!playFromTable && ownTable}
@@ -278,17 +308,7 @@ export default function RoundTable(props: RoundTableProps) {
       </section>
 
       <section className={`rt-seat-own${yourTurn && !setupStage && !state.finished ? " is-turn" : ""}`} data-seat-id={you.playerId} aria-label="Your cards">
-        <div className={`rt-turn${speakingIds.has(you.playerId) ? " is-speaking" : ""}`}>
-          {chatByPlayer[you.playerId] && <ChatBubble key={chatByPlayer[you.playerId].ts} text={chatByPlayer[you.playerId].text} />}
-          {setupStage ? (
-            <div>
-              <h1>{you.ready ? "You're ready" : "Swap hand cards with cards on the table"}</h1>
-              {(you.ready || !phone) && waitingFor.length > 0 && <p>Waiting for {nameList(waitingFor)}.</p>}
-            </div>
-          ) : (
-            <h1 aria-live="polite">{heading}</h1>
-          )}
-        </div>
+        {design !== "chunky" && turn}
         {yourTurn && !setupStage && !state.finished && (
           <>
             <button type="button" className={`rt-pick ${mustPickUp ? "rt-main" : "rt-outline"}`} disabled={!canPickUp} onClick={props.onPickUp}>
@@ -341,6 +361,7 @@ export default function RoundTable(props: RoundTableProps) {
         </Sheet>
       )}
     </main>
+    </DesignContext.Provider>
   );
 }
 

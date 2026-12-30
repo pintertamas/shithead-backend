@@ -3,6 +3,8 @@ import type { ComponentType } from "react";
 // Dynamic import() for every lazily loaded screen. routes.tsx and lib/prefetch.ts both go through these, so a
 // prefetched module is the one the route later renders (the module cache makes repeat calls free).
 export const routeLoaders = {
+  login: () => import("./screens/Login"),
+  callback: () => import("./auth/authCallback"),
   games: () => import("./screens/Games"),
   leaderboard: () => import("./screens/Leaderboard"),
   profile: () => import("./screens/Profile"),

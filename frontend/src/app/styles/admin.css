@@ -85,6 +85,9 @@
 
 .admin-maintenance .button { margin-top: 8px; }
 
+.admin-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; font-weight: 600; cursor: pointer; }
+.admin-maintenance .table-picker + .button { margin-top: 20px; }
+
 .visually-hidden {
   position: absolute;
   width: 1px;

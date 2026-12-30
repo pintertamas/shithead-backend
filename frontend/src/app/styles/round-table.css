@@ -1,43 +1,6 @@
-/* The round table (components/round). Loaded only when a player has picked it. Colours are set on <html> by
-   GameTable, because the chat, dialogs and toasts are drawn outside the page. See design.md. */
-
-html[data-table="round"] {
-  --rt-page: #5b1620;
-  --rt-felt: #1d6547;
-  --rt-rim: #360b12;
-  --rt-panel: #712733;
-  --rt-ink: #fff3e6;
-  --rt-dim: #e6c4ba;
-  --rt-act: #f2c14e;
-  --rt-act-ink: #241503;
-  --rt-back: #7a1e2b;
-  --rt-red: #cb2218;
-  --rt-black: #1b1b1b;
-  --rt-line: rgba(255, 243, 230, 0.24);
-  /* Shared pieces (chat, voice, toasts) read these. */
-  --ink: var(--rt-ink);
-  --ink-dim: var(--rt-dim);
-  --accent: var(--rt-act);
-  --accent-2: var(--rt-act);
-  --card: var(--rt-panel);
-  --card-border: var(--rt-line);
-  background: var(--rt-page);
-}
-
-html[data-table="round"][data-table-color="night"] {
-  --rt-page: #0d2219;
-  --rt-felt: #1f6b4b;
-  --rt-rim: #07150f;
-  --rt-panel: #17362a;
-  --rt-ink: #f4f2e6;
-  --rt-dim: #a9bfb2;
-  --rt-act: #edbb4c;
-  --rt-act-ink: #1a1608;
-  --rt-back: #b3202b;
-}
-
-html[data-table="round"] body { color: var(--rt-ink); font-family: "Sansita", system-ui, sans-serif; }
-html[data-table="round"] body::before { background: var(--rt-page); }
+/* The table that Round, Old-school, Modern and Chunky share (components/round), drawn as Round. The other three add
+   their own stylesheet (table-*.css). Colours come from looks.css. GameTable sets data-table on <html>, because the
+   chat, dialogs and toasts are drawn outside the page. See design.md. */
 
 /* ---------- Page ---------- */
 
@@ -170,6 +133,33 @@ button.rt-card, button.rt-back { cursor: pointer; }
 .rt-stack > .rt-back { bottom: 0; }
 .rt-stack > .rt-card { top: 0; }
 
+/* Special cards and player pictures: every design but Round. */
+.rt-rule { position: absolute; inset: auto 0 calc(var(--cw) * 0.06) calc(var(--cw) * 0.08); display: grid; gap: calc(var(--cw) * 0.03); justify-items: end; font-size: calc(var(--cw) * 0.17); font-weight: 700; line-height: 1.1; }
+.rt-rule svg { width: calc(var(--cw) * 0.44); height: calc(var(--cw) * 0.44); margin-right: calc(var(--cw) * 0.08); }
+.rt-rule > span { justify-self: start; }
+.rt-stack .rt-rule, .is-dense .rt-rule { display: none; }
+.rt-card.has-rule .playing-card-center { display: none; }
+:is(.rt-stack, .is-dense) .rt-card.has-rule .playing-card-center { display: block; }
+
+/* The picture sits above the name with the number of cards in hand on its edge. Without room for it, name and number share a line. */
+.rt-seat-head { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, max-content) max-content minmax(0, 1fr); align-items: center; row-gap: 2px; width: 100%; }
+.rt-seat-head .rt-seat-name { grid-column: 2; }
+.rt-seat-head .rt-avatar { display: var(--faces, none); grid-column: 1 / -1; justify-self: center; width: var(--face); height: var(--face); }
+.rt-seat-count.is-ready { background: #2f9e5b; color: #fff; }
+.rt-seat-head .rt-seat-name { min-width: 0; }
+.rt-seat-count { margin-left: 4px; box-sizing: border-box; min-width: 1.5em; padding: 0.1em 0.3em; border-radius: 0.35em; font-size: 15px; font-weight: 800; line-height: 1.2; text-align: center; font-variant-numeric: tabular-nums; }
+.rt-avatar { display: grid; flex: none; place-items: center; box-sizing: border-box; font-style: normal; background-position: center; background-size: cover; background-repeat: no-repeat; }
+.rt-avatar:is([data-face="0"], [data-face="5"]) { background-image: url("../assets/tables/face-1.webp"); }
+.rt-avatar:is([data-face="1"], [data-face="6"]) { background-image: url("../assets/tables/face-2.webp"); }
+.rt-avatar:is([data-face="2"], [data-face="7"]) { background-image: url("../assets/tables/face-3.webp"); }
+.rt-avatar:is([data-face="3"], [data-face="8"]) { background-image: url("../assets/tables/face-4.webp"); }
+.rt-avatar:is([data-face="4"], [data-face="9"]) { background-image: url("../assets/tables/face-5.webp"); }
+.rt-avatar[data-face="5"] { filter: hue-rotate(65deg); }
+.rt-avatar[data-face="6"] { filter: hue-rotate(-28deg) saturate(1.3); }
+.rt-avatar[data-face="7"] { filter: hue-rotate(-75deg) brightness(1.1); }
+.rt-avatar[data-face="8"] { filter: hue-rotate(60deg); }
+.rt-avatar[data-face="9"] { filter: grayscale(1) brightness(1.1); }
+
 /* ---------- Felt and seats ---------- */
 
 .rt-felt {
@@ -184,6 +174,7 @@ button.rt-card, button.rt-back { cursor: pointer; }
   container-type: size;
 }
 
+.rt-seats { display: contents; }
 /* The minimum keeps the turn marker around a top seat clear of the table edge. */
 .rt-seat { position: absolute; top: max(14px, var(--y) + 2%); width: max(184px, var(--mini) * 3 + 18px); }
 .rt-seat-top { left: var(--x); transform: translateX(-50%); }
@@ -375,14 +366,14 @@ button.rt-card, button.rt-back { cursor: pointer; }
 
 .rt-side .chat-panel { box-sizing: border-box; height: 380px; padding: 18px 20px 20px; border: 0; border-top: 1px solid var(--rt-line); border-radius: 0; background: transparent; box-shadow: none; backdrop-filter: none; }
 .rt-side .chat-heading { padding: 0; font-size: 20px; font-weight: 900; letter-spacing: 0; }
-html[data-table="round"] .chat-sheet { border: 0; border-radius: 24px 24px 0 0; background: var(--rt-panel); backdrop-filter: none; }
-html[data-table="round"] .chat-sheet-title { font-family: inherit; font-size: 24px; font-weight: 900; letter-spacing: 0; }
-html[data-table="round"] .chat-sheet-close { width: 44px; height: 44px; background: transparent; }
-html[data-table="round"] :is(.chat-panel, .chat-sheet) :is(.chat-empty, .chat-hint, .chat-text, .chat-author) { font-size: 16px; }
-html[data-table="round"] :is(.chat-panel, .chat-sheet) .chat-input { min-height: 44px; border: 1px solid var(--rt-dim); border-radius: 18px; background: transparent; color: inherit; font-size: 16px; }
-html[data-table="round"] :is(.chat-panel, .chat-sheet) .chat-input::placeholder { color: var(--rt-dim); opacity: 1; }
-html[data-table="round"] :is(.chat-panel, .chat-sheet) .chat-send { min-height: 44px; border-radius: 18px; box-shadow: none; color: var(--rt-act-ink); }
-html[data-table="round"] :is(.chat-panel, .chat-sheet) .chat-send:disabled { background: transparent; border: 2px solid var(--rt-dim); color: var(--rt-dim); opacity: 1; }
+html[data-table] .chat-sheet { border: 0; border-radius: 24px 24px 0 0; background: var(--rt-panel); backdrop-filter: none; }
+html[data-table] .chat-sheet-title { font-family: inherit; font-size: 24px; font-weight: 900; letter-spacing: 0; }
+html[data-table] .chat-sheet-close { width: 44px; height: 44px; background: transparent; }
+html[data-table] :is(.chat-panel, .chat-sheet) :is(.chat-empty, .chat-hint, .chat-text, .chat-author) { font-size: 16px; }
+html[data-table] :is(.chat-panel, .chat-sheet) .chat-input { min-height: 44px; border: 1px solid var(--rt-dim); border-radius: 18px; background: transparent; color: inherit; font-size: 16px; }
+html[data-table] :is(.chat-panel, .chat-sheet) .chat-input::placeholder { color: var(--rt-dim); opacity: 1; }
+html[data-table] :is(.chat-panel, .chat-sheet) .chat-send { min-height: 44px; border-radius: 18px; box-shadow: none; color: var(--rt-act-ink); }
+html[data-table] :is(.chat-panel, .chat-sheet) .chat-send:disabled { background: transparent; border: 2px solid var(--rt-dim); color: var(--rt-dim); opacity: 1; }
 
 @media (min-width: 1000px) {
   .rt-stage { display: grid; grid-template-columns: minmax(0, 1fr) 320px; }
@@ -403,7 +394,7 @@ html[data-table="round"] :is(.chat-panel, .chat-sheet) .chat-send:disabled { bac
   .rt-seat-own { grid-template-columns: 150px minmax(0, 1fr) auto; }
   .rt-seat-own:not(:has(.rt-setup-actions)) { grid-template-columns: 150px minmax(0, 1fr); }
   .rt-board:not(.is-setup) .rt-seat-own { grid-template-columns: 130px minmax(0, 1fr) 130px; }
-  .rt-turn h1 { font-size: 28px; }
+  .rt-turn h1 { font-size: 25px; }
 }
 
 /* More than five opponents: smaller cards, so three seats fit down each side. */
@@ -481,7 +472,14 @@ html[data-table="round"] :is(.chat-panel, .chat-sheet) .chat-send:disabled { bac
 .is-phone .rt-setup-actions button { flex: 1; min-height: 52px; padding: 0 8px; border-radius: 18px; font-size: 17px; }
 
 /* Short screens: no room for a separate Play row, so it shares one with the heading and Pick up. */
-@media (max-height: 660px) {
+@media (max-height: 700px) {
+  .is-phone .rt-setup-actions button { min-height: 46px; }
+  .is-phone .is-setup { --own: min(56px, 14cqh); --hand: 54px; }
+  .is-phone .is-setup .rt-hand { height: calc(var(--hand) * 1.4 + 30px); }
+  .is-phone .is-setup .rt-hand.is-fan > .rt-card { top: 18px; }
+  .is-phone .is-setup .rt-turn h1 { font-size: 16px; }
+  .is-phone .is-setup .rt-latest { display: none; }
+  .is-phone .is-setup .rt-turn { min-height: 38px; }
   .is-phone .rt-seat { top: max(7px, var(--y) + 1%); }
   .is-phone .rt-felt, .is-phone .is-crowded .rt-felt { border-radius: 64px; }
   .is-phone .has-wide-top .rt-felt { border-radius: 40px; }
@@ -504,11 +502,11 @@ html[data-table="round"] :is(.chat-panel, .chat-sheet) .chat-send:disabled { bac
 
 /* The chat's floating button sits in the header, over .rt-chat-gap. */
 @media (max-width: 700px) {
-  html[data-table="round"] .chat-fab { inset: calc(var(--safe-top) + 4px) calc(var(--safe-right) + 54px) auto auto; width: 44px; height: 44px; border: 0; border-radius: 14px; background: transparent; color: var(--rt-ink); box-shadow: none; }
-  html[data-table="round"] .chat-fab svg { width: 24px; height: 24px; }
-  html[data-table="round"] .chat-fab-voice svg { width: 11px; height: 11px; }
-  html[data-table="round"] .chat-fab-badge { top: 0; right: 0; }
-  html[data-table="round"] .chat-fab-voice { bottom: 2px; left: 2px; }
+  html[data-table] .chat-fab { inset: calc(var(--safe-top) + 4px) calc(var(--safe-right) + 54px) auto auto; width: 44px; height: 44px; border: 0; border-radius: 14px; background: transparent; color: var(--rt-ink); box-shadow: none; }
+  html[data-table] .chat-fab svg { width: 24px; height: 24px; }
+  html[data-table] .chat-fab-voice svg { width: 11px; height: 11px; }
+  html[data-table] .chat-fab-badge { top: 0; right: 0; }
+  html[data-table] .chat-fab-voice { bottom: 2px; left: 2px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

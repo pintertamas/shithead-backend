@@ -1,4 +1,5 @@
 import type { PlayerState } from "../../api/game";
+import type { TableDesign } from "../../lib/tableLook";
 
 /** Where a seat sits on the table, in percent: `x` is the seat's centre, `y` its top edge. */
 export type SeatPlace = { x: number; y: number; zone: "top" | "side" };
@@ -12,8 +13,23 @@ export function sideSeats(count: number): number {
   return count <= 7 ? 2 : 3;
 }
 
+/** Modern and 3D: everyone sits in a column on the right or the left, because the king has the top. */
+function column(count: number, x: number): SeatPlace[] {
+  const rows = count === 1 ? [22] : count === 2 ? [4, 41] : Array.from({ length: count }, (_, row) => (row * 100) / count);
+  return rows.map((y) => ({ x, y, zone: "side" as const }));
+}
+
+/** The designs with the king at the top of the table and the players down the sides. */
+const hasColumns = (design: TableDesign) => design === "modern" || design === "arena";
+
+/** So many opponents that the seats shrink and the draw pile becomes one line. */
+export function isCrowded(design: TableDesign, count: number): boolean {
+  return hasColumns(design) ? count > 4 : count > 5;
+}
+
 /** Places in play order: the player after you sits lowest on the right, then round over the top to the left. */
-export function seatPlaces(count: number): SeatPlace[] {
+export function seatPlaces(design: TableDesign, count: number): SeatPlace[] {
+  if (hasColumns(design)) return [...column(Math.ceil(count / 2), 100).reverse(), ...column(Math.floor(count / 2), 0)];
   const sides = sideSeats(count);
   const top = Math.max(0, count - sides * 2);
   const rows = sides === 0 ? [] : sides === 1 ? [32] : sides === 2 ? [25, 48] : [21.5, 43, 64.5];
@@ -44,4 +60,14 @@ export function handLayout(count: number, phone: boolean): HandLayout {
   const tightest = phone ? 16 : 26;
   const rows = Math.max(Math.min(3, Math.ceil(count / comfortable)), Math.ceil(count / tightest));
   return { mode: "rows", rows, perRow: Math.ceil(count / rows) };
+}
+
+/** One of ten faces per player, the same on the table and on the shithead screen. */
+export function faceOf(seatOrder: string[], playerId: string): number {
+  return Math.max(0, seatOrder.indexOf(playerId)) % 10;
+}
+
+/** What fits on a medal: "Zoli" is Z, "Beginner Bot 2" is B2. */
+export function initials(name: string): string {
+  return `${[...name.trim()][0] ?? ""}${/\s(\d{1,2})$/.exec(name)?.[1] ?? ""}`.toUpperCase();
 }

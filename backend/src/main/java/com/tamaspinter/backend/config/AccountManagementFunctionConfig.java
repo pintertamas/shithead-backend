@@ -5,6 +5,7 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.tamaspinter.backend.entity.GameSessionEntity;
+import com.tamaspinter.backend.model.TableSettings;
 import com.tamaspinter.backend.model.UserProfile;
 import com.tamaspinter.backend.repository.GameSessionRepository;
 import com.tamaspinter.backend.repository.UserProfileRepository;
@@ -101,6 +102,9 @@ public class AccountManagementFunctionConfig {
         if ("PUT".equals(method) && path.endsWith("/profile")) {
             return updateProfile(req, claims);
         }
+        if ("PUT".equals(method) && path.endsWith("/admin/tables")) {
+            return hasAdminGroup(claims) ? saveTableSettings(req) : adminRequired();
+        }
         if (isOwnAccountDeletion(method, path)) {
             return deleteAccount(claims);
         }
@@ -154,14 +158,37 @@ public class AccountManagementFunctionConfig {
     private APIGatewayProxyResponseEvent readProfile(Map<String, Object> claims) {
         String userId = (String) claims.get("sub");
         UserProfile profile = profileService.getOrCreateProfile(userId, claims);
-        Map<String, Object> result = Map.of(
-                "username", profile.getUsername(),
-                "canClearGames", hasAdminGroup(claims));
+        Map<String, Object> result = new HashMap<>();
+        result.put("username", profile.getUsername());
+        result.put("canClearGames", hasAdminGroup(claims));
+        addTableSettings(result);
         try {
             return corsResponse(200, mapper.writeValueAsString(result));
         } catch (JsonProcessingException e) {
             log.error("Profile serialization failed", e);
             return corsResponse(500);
+        }
+    }
+
+    /** Left out when they can't be read: the profile still loads and the app keeps the settings it last saw. */
+    private void addTableSettings(Map<String, Object> result) {
+        try {
+            result.put("tables", userRepo.tableSettings());
+        } catch (SdkException e) {
+            log.warn("Could not read the table settings", e);
+        }
+    }
+
+    private APIGatewayProxyResponseEvent saveTableSettings(APIGatewayProxyRequestEvent req) {
+        try {
+            TableSettings settings = mapper.readValue(req.getBody(), TableSettings.class);
+            if (settings == null || !settings.valid()) {
+                return corsResponse(400, "{\"message\":\"Choose a table from the list.\"}");
+            }
+            userRepo.saveTableSettings(settings);
+            return corsResponse(200, mapper.writeValueAsString(settings));
+        } catch (JsonProcessingException | IllegalArgumentException e) {
+            return corsResponse(400, "{\"message\":\"Choose a table from the list.\"}");
         }
     }
 

@@ -2,7 +2,8 @@ import { queryOptions, useMutation, useQuery, type QueryClient } from "@tanstack
 import { fetchProfile, updateProfile, type UserProfile } from "../api/profile";
 import { fetchGlobalLeaderboard, fetchSessionLeaderboard, type LeaderboardEntry } from "../api/leaderboard";
 import { fetchOpenGames, type OpenGame } from "../api/games";
-import { fetchAdminUsers, setUserBlocked, type AdminUser } from "../api/admin";
+import { fetchAdminUsers, saveTableSettings, setUserBlocked, type AdminUser } from "../api/admin";
+import { applyTableSettings, type TableSettings } from "../lib/tableLook";
 import { keys } from "./keys";
 import { queryClient } from "./queryClient";
 import { userKeyFromToken } from "./userKey";
@@ -74,6 +75,16 @@ export function useProfileQuery(token: string) {
   return useQuery({ ...profileQueryOptions(token), enabled: Boolean(userKeyFromToken(token)) });
 }
 
+/** The admin's table settings, which come with the profile. Asks again on every start, so a change shows after a reload. */
+export function useServerTableSettings(token: string) {
+  return useQuery({
+    ...profileQueryOptions(token),
+    enabled: Boolean(userKeyFromToken(token)),
+    refetchOnMount: "always",
+    select: (profile) => profile.tables,
+  }).data;
+}
+
 export function useGlobalLeaderboardQuery<T = LeaderboardEntry[]>(
   token: string,
   select?: (rows: LeaderboardEntry[]) => T,
@@ -115,6 +126,18 @@ export function useUpdateProfileMutation(token: string) {
     mutationFn: (username: string) => updateProfile(token, username),
     onSuccess: (profile: UserProfile) => {
       queryClient.setQueryData(profileQueryOptions(token).queryKey, profile);
+    },
+  });
+}
+
+export function useSaveTableSettingsMutation(token: string) {
+  return useMutation({
+    mutationFn: (settings: TableSettings) => saveTableSettings(token, settings),
+    onSuccess: async (tables) => {
+      applyTableSettings(tables);
+      const { queryKey } = profileQueryOptions(token);
+      await queryClient.cancelQueries({ queryKey });
+      queryClient.setQueryData(queryKey, (profile) => profile && { ...profile, tables });
     },
   });
 }

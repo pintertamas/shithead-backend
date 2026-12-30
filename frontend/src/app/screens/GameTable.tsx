@@ -24,7 +24,7 @@ import StarterPicker from "../components/StarterPicker";
 import PeekWrap from "../components/PeekWrap";
 import { SeatChip, SeatPeek } from "../components/SeatChip";
 import { describeEvent } from "../lib/gameFeed";
-import { useRoundModule, useTableLook } from "../lib/tableLook";
+import { useShownLook, useTableModule } from "../lib/tableLook";
 import TableSwitcher from "../components/TableSwitcher";
 import { useVoiceSnapshot, type VoiceSnapshot } from "../lib/voice";
 import { GameSocket } from "../lib/gameSocket";
@@ -103,9 +103,10 @@ export default function GameTable() {
   const [latestChatByPlayer, setLatestChatByPlayer] = useState<Record<string, { text: string; ts: number }>>({});
   const [nudgeFrom, showNudge] = useNudgeNotice();
   const phone = usePhoneLayout();
-  const look = useTableLook();
-  const { module: round, failed: roundFailed } = useRoundModule(look.design === "round");
-  const showRound = look.design === "round" && !roundFailed;
+  // Classic is drawn by this screen itself. The other designs share the components in components/round.
+  const { design } = useShownLook();
+  const round = useTableModule(design);
+  const showRound = design !== "classic";
   const voice = useVoiceSnapshot(sessionId);
   const speakingIds = useMemo(() => speakingPlayerIds(voice), [voice]);
   // Phone only: the opponent whose cards are open in the centred peek dialog.
@@ -462,18 +463,9 @@ export default function GameTable() {
   useLayoutEffect(() => {
     if (!showRound) return undefined;
     const root = document.documentElement;
-    root.dataset.table = "round";
-    root.dataset.tableColor = look.color;
-    // Colours the phone's status bar where it isn't see-through (Android).
-    const bar = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-    const barColor = bar?.content;
-    if (bar) bar.content = look.color === "night" ? "#0d2219" : "#5b1620";
-    return () => {
-      if (bar && barColor) bar.content = barColor;
-      delete root.dataset.table;
-      delete root.dataset.tableColor;
-    };
-  }, [showRound, look.color]);
+    root.dataset.table = design;
+    return () => { delete root.dataset.table; };
+  }, [showRound, design]);
 
   useLayoutEffect(() => {
     const previous = animatedStateRef.current;
@@ -575,6 +567,7 @@ export default function GameTable() {
       <div className={Round ? "rt-play" : "game-main"}>
       {Round ? (
         <Round.RoundTable
+          design={design}
           phone={phone}
           state={state}
           you={you}
@@ -758,7 +751,7 @@ export default function GameTable() {
       )}
 
       {showModal && results && (Round
-        ? <Round.RoundResults {...results} />
+        ? <Round.RoundResults {...results} design={design} seatOrder={seatOrder} />
         : <ResultsPanel {...results} />)}
     </div>
   );
