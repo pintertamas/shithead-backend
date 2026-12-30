@@ -80,6 +80,13 @@ input, select {
   letter-spacing: 0.3px;
 }
 
+/* Menu screens use the default font for every heading, like Home; the serif is for the game table and sign-in. */
+.lobby-page .title,
+.lobby-page .game-card-owner {
+  font-family: inherit;
+  letter-spacing: normal;
+}
+
 .glass {
   background: rgba(27, 58, 45, 0.88);
   border: 1px solid var(--card-border);
