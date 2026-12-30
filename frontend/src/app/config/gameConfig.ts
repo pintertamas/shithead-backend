@@ -41,8 +41,13 @@ const DEFAULT_CARD_RULES: Record<string, CardRule> = {
   "14": "DEFAULT"
 };
 
-/** Independent of the card rules: changing a rank's rule does not change whether it is always playable. */
+/** The only ranks that start always playable. */
 const DEFAULT_ALWAYS_PLAYABLE = [2, 8];
+
+/** Rules that turn on a rank's always playable switch when they are chosen. */
+export function turnsOnAlwaysPlayable(rule: CardRule): boolean {
+  return rule === "JOKER" || rule === "TRANSPARENT";
+}
 
 export const DEFAULT_GAME_CONFIG: GameConfig = {
   allowMixedHandAndFaceUpWhenDeckEmpty: false,

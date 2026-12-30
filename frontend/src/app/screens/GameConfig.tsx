@@ -5,7 +5,8 @@ import {
   CardRule,
   GameConfig as GameConfigType,
   loadGameConfig,
-  saveGameConfig
+  saveGameConfig,
+  turnsOnAlwaysPlayable
 } from "../config/gameConfig";
 import RulesModal, { rankName, SpecialCardRule } from "../components/RulesModal";
 import { fetchProfile } from "../api/profile";
@@ -105,6 +106,8 @@ export default function GameConfig() {
       ...current,
       cardRules: { ...current.cardRules, [String(value)]: rule }
     }));
+    // Other rules leave the switch as the player set it.
+    if (turnsOnAlwaysPlayable(rule)) setAlwaysPlayable(value, true);
   };
 
   const selectDeckCount = (decksCount: 1 | 2) => {
