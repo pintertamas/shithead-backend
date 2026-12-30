@@ -164,7 +164,7 @@ export function playTableTransitions(prev: GameStateView, next: GameStateView, l
   const seatPoint = (playerId: string | null) => (playerId ? centerOf(seatElement(page, playerId), origin) : null);
   const discardPoint = centerOf(board.querySelector('[data-fx="discard"]'), origin);
   const drawPoint = centerOf(board.querySelector('[data-fx="draw"]'), origin);
-  const cardRect = board.querySelector(".game-piles .playing-card, .game-piles .pile-slot")?.getBoundingClientRect();
+  const cardRect = board.querySelector(".game-piles .playing-card, .game-piles .pile-slot, [data-fx-size]")?.getBoundingClientRect();
   const size: Size = cardRect && cardRect.width > 0 ? { width: cardRect.width, height: cardRect.height } : DEFAULT_CARD_SIZE;
 
   const actorId = prev.currentPlayerId;

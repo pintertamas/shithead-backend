@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { isWaitingForTap, playFart, subscribeFartState } from "../lib/fartSound";
 import "../styles/nudge.css";
 
@@ -10,10 +10,12 @@ const NUDGE_BANNER_MS = 2000;
 type Props = {
   /** Sends the nudge over the live socket. Returns false when the socket is not open. */
   onNudge: () => boolean;
+  /** Drawn instead of the emoji (round table). */
+  icon?: ReactNode;
 };
 
 /** Poop button placed next to the current player's own name. Pressing it plays the sound for everyone. */
-export default function NudgeButton({ onNudge }: Props) {
+export default function NudgeButton({ onNudge, icon }: Props) {
   const [cooling, setCooling] = useState(false);
   const timer = useRef<number | null>(null);
 
@@ -40,7 +42,7 @@ export default function NudgeButton({ onNudge }: Props) {
       aria-label="Send a fart"
       title="Nudge everyone"
     >
-      <span aria-hidden="true">💩</span>
+      {icon ?? <span aria-hidden="true">💩</span>}
     </button>
   );
 }

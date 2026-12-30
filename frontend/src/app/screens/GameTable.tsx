@@ -24,6 +24,8 @@ import StarterPicker from "../components/StarterPicker";
 import PeekWrap from "../components/PeekWrap";
 import { SeatChip, SeatPeek } from "../components/SeatChip";
 import { describeEvent } from "../lib/gameFeed";
+import { useRoundModule, useTableLook } from "../lib/tableLook";
+import TableSwitcher from "../components/TableSwitcher";
 import { useVoiceSnapshot, type VoiceSnapshot } from "../lib/voice";
 import { GameSocket } from "../lib/gameSocket";
 import "../styles/table-mobile.css";
@@ -101,6 +103,9 @@ export default function GameTable() {
   const [latestChatByPlayer, setLatestChatByPlayer] = useState<Record<string, { text: string; ts: number }>>({});
   const [nudgeFrom, showNudge] = useNudgeNotice();
   const phone = usePhoneLayout();
+  const look = useTableLook();
+  const { module: round, failed: roundFailed } = useRoundModule(look.design === "round");
+  const showRound = look.design === "round" && !roundFailed;
   const voice = useVoiceSnapshot(sessionId);
   const speakingIds = useMemo(() => speakingPlayerIds(voice), [voice]);
   // Phone only: the opponent whose cards are open in the centred peek dialog.
@@ -330,6 +335,13 @@ export default function GameTable() {
     if (sendWs({ action: "play", sessionId, selections })) setPendingAction(true);
   }, [sessionId, selected, you, yourTurn, pickupSelected, pileHasCards, sendWs]);
 
+  /** Round table: Pick up is a button of its own, so it does not go through the pile selection. */
+  const pickUp = useCallback(() => {
+    if (!sessionId || burnHoldRef.current || pendingAction || !yourTurn || !pileHasCards) return;
+    setError(null);
+    if (sendWs({ action: "pickup", sessionId })) setPendingAction(true);
+  }, [sessionId, pendingAction, yourTurn, pileHasCards, sendWs]);
+
   const sendSetup = useCallback((setupAction: "ready" | "swap") => {
     if (!sessionId || pendingAction) return;
     if (setupAction === "swap" && !canSwapStartingCards) return;
@@ -446,6 +458,23 @@ export default function GameTable() {
     }
   }, [state?.finished, state?.shitheadId]);
 
+  // On the root element, because the chat, dialogs and toasts are drawn outside this page.
+  useLayoutEffect(() => {
+    if (!showRound) return undefined;
+    const root = document.documentElement;
+    root.dataset.table = "round";
+    root.dataset.tableColor = look.color;
+    // Colours the phone's status bar where it isn't see-through (Android).
+    const bar = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    const barColor = bar?.content;
+    if (bar) bar.content = look.color === "night" ? "#0d2219" : "#5b1620";
+    return () => {
+      if (bar && barColor) bar.content = barColor;
+      delete root.dataset.table;
+      delete root.dataset.tableColor;
+    };
+  }, [showRound, look.color]);
+
   useLayoutEffect(() => {
     const previous = animatedStateRef.current;
     animatedStateRef.current = state;
@@ -481,7 +510,7 @@ export default function GameTable() {
     strip.scrollTo({ left: Math.max(0, target), behavior: "smooth" });
   }, [state?.currentPlayerId, phone, phoneSeats?.chips.length]);
 
-  if (!state || !you) {
+  if (!state || !you || (showRound && !round)) {
     return (
       <div className="page">
         <div className="glass card">Loading game state...</div>
@@ -519,16 +548,66 @@ export default function GameTable() {
     );
   };
   const peekPlayer = peekId ? state.players.find((candidate) => candidate.playerId === peekId) : undefined;
+  const Round = showRound ? round : null;
   const latestEvent = state.events && state.events.length > 0 ? state.events[state.events.length - 1] : null;
 
+  const shithead = state.players.find((p) => p.playerId === state.shitheadId);
+  const results = state.shitheadId ? {
+    sessionId: state.sessionId,
+    token,
+    shitheadId: state.shitheadId,
+    shitheadName: shithead?.username || "Unknown",
+    youAreShithead: state.shitheadId === you.playerId,
+    cardsLeft: shithead ? shithead.handCount + shithead.faceUp.length + shithead.faceDownCount : 0,
+    finishedAt: state.finishedAt,
+    rematchSessionId: state.rematchSessionId,
+    rematchStarted: state.rematchStarted
+  } : null;
+
   return (
-    <div className={`page fade-in game-page${phone ? " phone-table" : ""}${setupStage ? " setup-phase" : ""}`}>
+    <div className={Round ? `rt-page${phone ? " is-phone" : ""}` : `page fade-in game-page${phone ? " phone-table" : ""}${setupStage ? " setup-phase" : ""}`}>
       {/* The notice stays in state until the socket opens: the toast hides itself after 3 s, but the status does not. */}
       <ErrorAlert message={error ?? connectionNotice} onDismiss={() => setError(null)} />
       <NudgeBanner username={nudgeFrom} />
 
-      <div className="game-stage">
-      <div className="game-main">
+      {/* Both designs share these wrappers, so the chat (and a voice call in it) stays mounted when the design changes. */}
+      <div className={Round ? "rt-stage" : "game-stage"}>
+      <div className={Round ? "rt-play" : "game-main"}>
+      {Round ? (
+        <Round.RoundTable
+          phone={phone}
+          state={state}
+          you={you}
+          seatOrder={seatOrder}
+          setupStage={setupStage}
+          yourTurn={yourTurn}
+          nextPlayerId={nextPlayerId}
+          selected={selected}
+          mustPickUp={pickupSelected}
+          pending={pendingAction}
+          locked={burnHold}
+          mixedIncomplete={mixedSelectionIncomplete}
+          canSelectFaceUp={canSelectFaceUp || (canMixHandAndFaceUp && !setupStage)}
+          canSelectFaceDown={!setupStage && hand.length === 0 && you.faceUp.length === 0}
+          swapCount={selectedStartingHand.length}
+          canSwap={canSwapStartingCards}
+          waitingFor={notReady}
+          speakingIds={speakingIds}
+          chatByPlayer={latestChatByPlayer}
+          flipNotice={flipNotice}
+          boardRef={boardRef}
+          fxRef={fxLayerRef}
+          switcher={<TableSwitcher />}
+          onToggle={toggleCard}
+          onPlay={playSelected}
+          onPickUp={pickUp}
+          onSwap={() => sendSetup("swap")}
+          onReady={() => { setSelected([]); sendSetup("ready"); }}
+          onStarter={(starterId) => sendWs({ action: "setup", sessionId, setupAction: "starter", starterId })}
+          onNudge={sendNudgeToTable}
+        />
+      ) : (
+      <>
       <header className="table-bar">
         <span className="badge">SHITHEAD</span>
         <h2 className="title table-bar-title">
@@ -551,6 +630,7 @@ export default function GameTable() {
           </div>
         )}
         <NudgeButton onNudge={sendNudgeToTable} />
+        <TableSwitcher />
       </header>
       <main className="game-board" ref={boardRef} style={{ "--opponent-count": Math.max(1, others.length) } as CSSProperties}>
         {flipNotice && (
@@ -661,31 +741,25 @@ export default function GameTable() {
         )}
         <div className="table-fx" ref={fxLayerRef} aria-hidden="true" />
       </main>
+      </>
+      )}
       </div>
 
-      <div className="game-companion">
-        {!phone && <GameFeed events={state.events} />}
+      <div className={Round ? "rt-side" : "game-companion"}>
+        {!phone && (Round ? <Round.RoundLog events={state.events} /> : <GameFeed events={state.events} />)}
         <ChatPanel messages={chatMessages} currentUserId={you.playerId} connected={socketOpen} onSend={sendChat}
           voiceEnabled={state.voiceEnabled === true} sessionId={state.sessionId} players={state.players} finished={state.finished}
           finishedAt={state.finishedAt} rematchSessionId={state.rematchSessionId} rematchStarted={state.rematchStarted} />
       </div>
       </div>
 
-      {phone && peekPlayer && (
+      {!Round && phone && peekPlayer && (
         <SeatPeek player={peekPlayer} isCurrentTurn={state.currentPlayerId === peekPlayer.playerId} onClose={closePeek} />
       )}
 
-      {showModal && state.shitheadId && (
-        <ResultsPanel
-          sessionId={state.sessionId}
-          token={token}
-          shitheadName={state.players.find((p) => p.playerId === state.shitheadId)?.username || "Unknown"}
-          youAreShithead={state.shitheadId === you.playerId}
-          finishedAt={state.finishedAt}
-          rematchSessionId={state.rematchSessionId}
-          rematchStarted={state.rematchStarted}
-        />
-      )}
+      {showModal && results && (Round
+        ? <Round.RoundResults {...results} />
+        : <ResultsPanel {...results} />)}
     </div>
   );
 }

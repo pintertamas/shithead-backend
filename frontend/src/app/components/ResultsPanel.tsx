@@ -9,7 +9,7 @@ import "../styles/results-panel.css";
 export const REMATCH_WINDOW_MS = 60_000;
 const REMATCH_STARTED_MESSAGE = "The game has already started.";
 
-type Props = {
+export type ResultsProps = {
   sessionId: string;
   token: string | null | undefined;
   shitheadName: string;
@@ -38,14 +38,13 @@ function useRematchRemaining(finishedAt?: number | null): number {
   return remaining;
 }
 
-function formatClock(ms: number) {
+export function formatClock(ms: number) {
   const total = Math.ceil(ms / 1000);
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
 }
 
-export default function ResultsPanel({
-  sessionId, token, shitheadName, youAreShithead, finishedAt, rematchSessionId, rematchStarted
-}: Props) {
+/** Everything the game-over screen does, shared by the Classic panel and the round table's shithead screen. */
+export function useResults({ sessionId, token, finishedAt, rematchSessionId, rematchStarted }: ResultsProps) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(true);
   const [view, setView] = useState<"timer" | "standings">("timer");
@@ -96,6 +95,16 @@ export default function ResultsPanel({
 
   const joinable = windowOpen && !rematchStarted;
   const playLabel = busy ? "Opening..." : rematchSessionId ? "Join rematch" : "Play again";
+  const goHome = () => navigate("/lobby");
+
+  return { open, toggle, view, setView, busy, error, notice, remaining, windowOpen, joinable, playLabel, playAgain, goHome, panelRef, pillRef };
+}
+
+export default function ResultsPanel(props: ResultsProps) {
+  const { sessionId, token, shitheadName, youAreShithead, rematchSessionId, rematchStarted } = props;
+  const {
+    open, toggle, view, setView, busy, error, notice, remaining, windowOpen, joinable, playLabel, playAgain, goHome, panelRef, pillRef
+  } = useResults(props);
 
   if (!open) {
     return (
@@ -161,7 +170,7 @@ export default function ResultsPanel({
             onClick={() => setView(view === "standings" ? "timer" : "standings")}>
             {view === "standings" ? "Back to timer" : "View leaderboard"}
           </button>
-          <button type="button" className="button secondary" onClick={() => navigate("/lobby")}>
+          <button type="button" className="button secondary" onClick={goHome}>
             Home
           </button>
         </div>
