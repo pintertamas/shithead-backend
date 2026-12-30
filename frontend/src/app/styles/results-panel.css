@@ -4,7 +4,7 @@
   inset: 0;
   margin: auto;
   height: fit-content;
-  max-height: calc(100dvh - 32px - 2 * max(var(--safe-top), var(--safe-bottom)));
+  max-height: calc(var(--dyn-h) - 32px - 2 * max(var(--safe-top), var(--safe-bottom)));
   overflow-y: auto;
   z-index: 850;
   width: min(380px, calc(100vw - 32px));
@@ -73,7 +73,7 @@
   position: fixed;
   left: 50%;
   translate: -50% 0;
-  bottom: max(16px, env(safe-area-inset-bottom));
+  bottom: max(16px, var(--safe-bottom));
   z-index: 850;
   display: inline-flex;
   align-items: center;

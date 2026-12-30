@@ -8,7 +8,7 @@
   display: grid;
   place-items: center;
   min-height: 100vh;
-  min-height: 100svh;
+  min-height: var(--app-h);
   padding: 24px 16px;
   overflow: hidden;
   color: #f5edda;

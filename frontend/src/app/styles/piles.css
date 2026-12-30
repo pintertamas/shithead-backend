@@ -150,7 +150,7 @@
 .peek-overlay.pile-dialog-overlay .pile-dialog-body {
   flex: 1 1 auto;
   min-height: 0;
-  padding: 14px 14px calc(14px + env(safe-area-inset-bottom, 0px));
+  padding: 14px 14px calc(14px + var(--safe-bottom));
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;

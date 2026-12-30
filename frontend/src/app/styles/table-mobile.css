@@ -625,7 +625,7 @@
   /* The chat button (a child of body) sits in the play and log band; 8px from the bottom it stays below the own
      panel's bottom edge. */
   body:has(.game-page.phone-table:not(.setup-phase)) .chat-fab {
-    bottom: max(8px, env(safe-area-inset-bottom, 0px));
+    bottom: max(8px, var(--safe-bottom));
   }
 
   /* Play has no action row in the middle (only in setup), so its row gap goes. The discard pile's "View pile" toggle
