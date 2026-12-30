@@ -88,6 +88,12 @@ function MiniStacks({ player }: { player: PlayerState }) {
   );
 }
 
+/** A number at the end ("Beginner Bot 2") is kept apart, so it still shows when the name has to be shortened. */
+function SeatName({ name }: { name: string }) {
+  const [, start, number] = /^(.*\S)(\s+\d+)$/.exec(name) ?? ["", name, ""];
+  return <span className="rt-seat-name"><span>{start}</span>{number && <span>{number}</span>}</span>;
+}
+
 function Seat({ player, place, setup, turn, next, speaking, bubble, onOpen }: {
   player: PlayerState; place: SeatPlace; setup: boolean; turn: boolean; next: boolean; speaking: boolean;
   bubble?: { text: string; ts: number }; onOpen: () => void;
@@ -99,7 +105,7 @@ function Seat({ player, place, setup, turn, next, speaking, bubble, onOpen }: {
       style={{ "--x": `${place.x}%`, "--y": `${place.y}%` } as CSSProperties} data-seat-id={player.playerId}>
       <button type="button" onClick={onOpen}
         aria-label={`${player.username}, ${status}${turn ? ", playing now" : ""}${speaking ? ", speaking" : ""}. Show cards`}>
-        <span className="rt-seat-name">{player.username}</span>
+        <SeatName name={player.username} />
         <span className="rt-seat-status">{status}</span>
         <MiniStacks player={player} />
       </button>
@@ -225,7 +231,7 @@ export default function RoundTable(props: RoundTableProps) {
   );
 
   return (
-    <main className={`rt-board${setupStage ? " is-setup" : ""}${sides > 1 ? " is-crowded" : ""}${topSeats % 2 === 1 ? " has-top-middle" : ""}${nextIsLeft ? " is-mirrored" : ""}`} ref={boardRef}>
+    <main className={`rt-board${setupStage ? " is-setup" : ""}${sides > 1 ? " is-crowded" : ""}${topSeats % 2 === 1 ? " has-top-middle" : ""}${topSeats > 2 ? " has-wide-top" : ""}${nextIsLeft ? " is-mirrored" : ""}`} ref={boardRef}>
       <header className="rt-bar">
         <div className="rt-you">
           <strong>{you.username}</strong>
@@ -346,9 +352,15 @@ function Starter({ state, disabled, onStarter }: { state: GameStateView; disable
   return (
     <label className="rt-starter">
       <span>Starts</span>
-      <select value={starter.playerId} disabled={disabled} onChange={(event) => onStarter(event.target.value)}>
-        {state.players.map((player) => <option key={player.playerId} value={player.playerId}>{player.username}</option>)}
-      </select>
+      <span className="rt-starter-pick">
+        <select value={starter.playerId} disabled={disabled} onChange={(event) => onStarter(event.target.value)}>
+          {state.players.map((player) => <option key={player.playerId} value={player.playerId}>{player.username}</option>)}
+        </select>
+        <span aria-hidden="true">
+          <SeatName name={starter.username} />
+          <svg viewBox="0 0 14 14" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2"><path d="m3 5 4 4 4-4" /></svg>
+        </span>
+      </span>
     </label>
   );
 }

@@ -184,7 +184,8 @@ button.rt-card, button.rt-back { cursor: pointer; }
   container-type: size;
 }
 
-.rt-seat { position: absolute; top: calc(var(--y) + 2%); width: max(184px, var(--mini) * 3 + 18px); }
+/* The minimum keeps the turn marker around a top seat clear of the table edge. */
+.rt-seat { position: absolute; top: max(14px, var(--y) + 2%); width: max(184px, var(--mini) * 3 + 18px); }
 .rt-seat-top { left: var(--x); transform: translateX(-50%); }
 .rt-seat-side { left: 3%; }
 .rt-seat-side.is-right { right: 3%; left: auto; }
@@ -205,7 +206,10 @@ button.rt-card, button.rt-back { cursor: pointer; }
   cursor: pointer;
 }
 
-.rt-seat-name { max-width: 100%; overflow: hidden; font-size: 19px; font-weight: 700; line-height: 1.15; text-overflow: ellipsis; white-space: nowrap; }
+/* A long name is shortened, but a number at its end stays, so "Beginner Bot 1" and "Beginner Bot 2" differ. */
+.rt-seat-name { display: flex; max-width: 100%; font-size: 19px; font-weight: 700; line-height: 1.15; white-space: pre; }
+.rt-seat-name > :first-child { overflow: hidden; text-overflow: ellipsis; }
+.rt-seat-name > :last-child:not(:first-child) { flex: none; }
 .rt-seat-status { font-size: 16px; line-height: 1.1; white-space: nowrap; }
 .rt-seat .rt-stacks { --cw: calc(var(--mini) * 3 / var(--stacks)); gap: 5px; }
 /* Everyone's table cards, yours included, show one large number and one suit. */
@@ -290,7 +294,13 @@ button.rt-card, button.rt-back { cursor: pointer; }
 .rt-own { --cw: var(--own); gap: 8px; }
 
 .rt-starter { display: flex; align-items: center; gap: 12px; margin: 0; font-size: 17px; font-weight: 700; }
-.rt-starter select { box-sizing: border-box; max-width: 150px; height: 44px; padding: 0 12px; border: 2px solid currentColor; border-radius: 18px; background: var(--rt-felt); color: inherit; font: inherit; }
+.rt-starter-pick { position: relative; display: block; }
+.rt-starter-pick .rt-seat-name { position: absolute; top: 0; right: 30px; left: 12px; align-items: center; max-width: none; height: 44px; font-size: 17px; pointer-events: none; }
+.rt-starter-pick svg { position: absolute; top: 15px; right: 10px; pointer-events: none; }
+/* The name on top is the visible label: the browser's own would cut the number off. */
+.rt-starter select { box-sizing: border-box; width: 190px; height: 44px; padding: 0 12px; border: 2px solid var(--rt-ink); border-radius: 18px; background: var(--rt-felt); color: transparent; font: inherit; appearance: none; }
+.rt-starter option { background: var(--rt-felt); color: var(--rt-ink); }
+.is-phone .rt-starter select { width: 150px; }
 
 /* ---------- Your hand ---------- */
 
@@ -386,6 +396,7 @@ html[data-table="round"] :is(.chat-panel, .chat-sheet) .chat-send:disabled { bac
   .rt-log { padding: 20px; }
   .rt-log-list { max-height: 180px; overflow-y: auto; }
   .rt-board { --mini: min(54px, 8cqh); }
+  .rt-board:not(.is-crowded, .has-wide-top) .rt-felt { border-radius: 200px; }
   .rt-seat { width: 172px; }
   .rt-board:not(.has-top-middle) .rt-centre { top: 23%; }
   .rt-board:not(.is-crowded) .rt-middle .rt-draw { top: auto; bottom: 0; }
@@ -398,6 +409,8 @@ html[data-table="round"] :is(.chat-panel, .chat-sheet) .chat-send:disabled { bac
 /* More than five opponents: smaller cards, so three seats fit down each side. */
 .is-crowded { --mini: min(44px, 7.8cqh); }
 .is-crowded .rt-felt { border-radius: 150px; }
+/* Three seats along the top reach the corners, so the corners are less round. */
+.has-wide-top .rt-felt { border-radius: 120px; }
 .is-crowded .rt-seat > button { gap: 3px; padding: 4px; }
 
 /* ---------- Phones ---------- */
@@ -416,11 +429,12 @@ html[data-table="round"] :is(.chat-panel, .chat-sheet) .chat-send:disabled { bac
 .is-phone .rt-you span { font-size: 13px; }
 .is-phone .rt-latest { flex: none; height: 20px; margin: 0 6px; overflow: hidden; color: var(--rt-dim); font-size: 14px; font-weight: 700; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
 .is-phone .rt-felt { min-height: 270px; margin: 10px 0 14px; border-radius: 80px; }
-.is-phone .rt-seat { top: calc(var(--y) + 1%); width: max(88px, var(--mini) * 3 + 6px); }
+.is-phone .rt-seat { top: max(9px, var(--y) + 1%); width: max(88px, var(--mini) * 3 + 6px); }
 .is-phone .rt-seat-side { left: 2%; }
 .is-phone .rt-seat-side.is-right { right: 2%; left: auto; }
 .is-phone .rt-seat > button { gap: 3px; padding: 5px 2px; }
-.is-phone .rt-seat-name { font-size: 15px; }
+.is-phone .rt-seat.is-turn > button { box-shadow: 0 0 0 3px var(--rt-act); }
+.is-phone .rt-seat .rt-seat-name { font-size: 14px; }
 .is-phone .rt-seat-status { font-size: 13px; }
 .is-phone .rt-seat .rt-stacks { gap: 2px; }
 .is-phone .rt-arrow { right: 4%; bottom: 18%; height: 20cqh; }
@@ -441,6 +455,7 @@ html[data-table="round"] :is(.chat-panel, .chat-sheet) .chat-send:disabled { bac
 .is-phone .is-crowded:not(.is-setup) { --own: min(42px, 11cqh); }
 .is-phone .is-crowded { --mini: max(5cqh, min(31px, (21.5cqh - 48px) / 1.4, (27.5cqw - 6px) / 3)); --pile: min(96px, 19cqh); }
 .is-phone .is-crowded .rt-felt { border-radius: 80px; }
+.is-phone .has-wide-top .rt-felt { border-radius: 54px; }
 .is-phone .is-crowded .rt-seat { width: 27.5cqw; }
 .is-phone .is-crowded .rt-middle { min-width: 0; }
 .is-phone .is-crowded .rt-seat > button { gap: 1px; padding: 3px 2px; }
@@ -468,6 +483,9 @@ html[data-table="round"] :is(.chat-panel, .chat-sheet) .chat-send:disabled { bac
 
 /* Short screens: no room for a separate Play row, so it shares one with the heading and Pick up. */
 @media (max-height: 660px) {
+  .is-phone .rt-seat { top: max(7px, var(--y) + 1%); }
+  .is-phone .rt-felt, .is-phone .is-crowded .rt-felt { border-radius: 64px; }
+  .is-phone .has-wide-top .rt-felt { border-radius: 40px; }
   .is-phone .rt-board:not(.is-setup) .rt-seat-own { grid-template: "turn play pick" 48px "hand hand hand" auto / minmax(0, 1fr) auto minmax(0, 1fr); }
   .is-phone .rt-board:not(.is-setup) .rt-seat-own:not(.is-turn) .rt-turn { grid-column: 1 / -1; }
   .is-phone .rt-board:not(.is-setup) .rt-seat-own.is-turn .rt-turn h1 { font-size: 19px; }
