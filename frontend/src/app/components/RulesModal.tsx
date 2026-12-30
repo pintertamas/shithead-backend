@@ -5,7 +5,8 @@ import Icon from "./Icon";
 
 export type SpecialCardRule = {
   value: number;
-  rule: Exclude<CardRule, "DEFAULT">;
+  rule: CardRule;
+  alwaysPlayable: boolean;
 };
 
 type Props = {
@@ -14,10 +15,11 @@ type Props = {
   onClose: () => void;
 };
 
-const RULE_TEXT: Record<Exclude<CardRule, "DEFAULT">, { name: string; text: string }> = {
-  JOKER: { name: "Joker", text: "Playable on any card, whatever is on the pile." },
+const RULE_TEXT: Record<CardRule, { name: string; text: string }> = {
+  DEFAULT: { name: "Standard", text: "The next card played must be equal or higher." },
+  JOKER: { name: "Joker", text: "Any card can be played on top of it." },
   SMALLER: { name: "Smaller", text: "The next card played must be equal or lower." },
-  TRANSPARENT: { name: "Transparent", text: "See-through: playable on anything, and the card beneath it still decides what can follow." },
+  TRANSPARENT: { name: "Transparent", text: "See-through: the card beneath it still decides what can follow." },
   REVERSE: { name: "Reverse", text: "Reverses the turn order." },
   BURNER: { name: "Burner", text: "Clears the pile, and the same player plays again." }
 };
@@ -167,7 +169,12 @@ export default function RulesModal({ specialRules, faceUpFailurePickup, onClose 
                   <span className="howto-special-name">
                     {RULE_TEXT[item.rule].name} · {rankName(item.value)}
                   </span>
-                  <span>{RULE_TEXT[item.rule].text}</span>
+                  <span>
+                    {RULE_TEXT[item.rule].text}{" "}
+                    {item.alwaysPlayable
+                      ? "Playable on any card."
+                      : "It can only be played when the pile allows its rank."}
+                  </span>
                 </li>
               ))}
             </ul>

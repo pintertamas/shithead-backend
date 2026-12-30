@@ -122,6 +122,45 @@ func TestParseGameConfigCardRulesDeriveAlwaysPlayableAndCanPlayAgain(t *testing.
 	}
 }
 
+func TestParseGameConfigAlwaysPlayableOverridesRuleDefaults(t *testing.T) {
+	cfg, err := parseGameConfig(map[string]any{"config": map[string]any{
+		"cardRules":      map[string]any{"2": "JOKER", "6": "SMALLER", "8": "TRANSPARENT", "10": "BURNER"},
+		"alwaysPlayable": []any{10.0, 6.0, 10.0},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []int{6, 10}; !reflect.DeepEqual(cfg.AlwaysPlayable, want) {
+		t.Fatalf("alwaysPlayable = %v, want %v", cfg.AlwaysPlayable, want)
+	}
+	if cfg.CardRules["2"] != "JOKER" || cfg.CardRules["8"] != "TRANSPARENT" {
+		t.Fatalf("rules must be unchanged: %v", cfg.CardRules)
+	}
+}
+
+func TestParseGameConfigEmptyAlwaysPlayableIsKept(t *testing.T) {
+	cfg, err := parseGameConfig(map[string]any{"config": map[string]any{"alwaysPlayable": []any{}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.AlwaysPlayable == nil || len(cfg.AlwaysPlayable) != 0 {
+		t.Fatalf("alwaysPlayable = %#v, want an empty non-nil list", cfg.AlwaysPlayable)
+	}
+}
+
+func TestParseGameConfigRejectsInvalidAlwaysPlayable(t *testing.T) {
+	for name, value := range map[string]any{
+		"not a list": "10", "text rank": []any{"10"}, "fraction": []any{2.5},
+		"below range": []any{1.0}, "above range": []any{15.0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := parseGameConfig(map[string]any{"config": map[string]any{"alwaysPlayable": value}}); err == nil {
+				t.Fatal("expected an error")
+			}
+		})
+	}
+}
+
 func TestParseGameConfigEmptyRuleListsAreNotNil(t *testing.T) {
 	cfg, err := parseGameConfig(map[string]any{"config": map[string]any{"cardRules": map[string]any{}}})
 	if err != nil {

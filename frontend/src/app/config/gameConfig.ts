@@ -19,6 +19,8 @@ export type GameConfig = {
   decksCount: 1 | 2;
   burnCount: 4 | 6;
   cardRules: Record<string, CardRule>;
+  /** Ranks that can be played on any card, whatever their rule is. */
+  alwaysPlayable: number[];
   /** Only administrators can turn this on; the server rejects it for other players. */
   voiceEnabled: boolean;
 };
@@ -39,12 +41,22 @@ const DEFAULT_CARD_RULES: Record<string, CardRule> = {
   "14": "DEFAULT"
 };
 
+/** Whether a rule makes its rank always playable unless the player chooses otherwise. */
+export function isAlwaysPlayableByDefault(rule: CardRule): boolean {
+  return rule === "JOKER" || rule === "TRANSPARENT";
+}
+
+function defaultAlwaysPlayable(cardRules: Record<string, CardRule>): number[] {
+  return CARD_VALUES.filter((value) => isAlwaysPlayableByDefault(cardRules[String(value)]));
+}
+
 export const DEFAULT_GAME_CONFIG: GameConfig = {
   allowMixedHandAndFaceUpWhenDeckEmpty: false,
   allowFailedFaceUpPlay: false,
   decksCount: 1,
   burnCount: 4,
   cardRules: DEFAULT_CARD_RULES,
+  alwaysPlayable: defaultAlwaysPlayable(DEFAULT_CARD_RULES),
   voiceEnabled: false
 };
 
@@ -62,12 +74,18 @@ export function loadGameConfig(): GameConfig {
       const rule = rules[String(value)];
       if (CARD_RULES.includes(rule as CardRule)) cardRules[String(value)] = rule as CardRule;
     }
+    // Configurations saved before this option existed keep the behaviour their rules implied.
+    const savedAlwaysPlayable = parsed.alwaysPlayable;
+    const alwaysPlayable = Array.isArray(savedAlwaysPlayable)
+      ? CARD_VALUES.filter((value) => savedAlwaysPlayable.includes(value))
+      : defaultAlwaysPlayable(cardRules);
     return {
       allowMixedHandAndFaceUpWhenDeckEmpty: Boolean(parsed.allowMixedHandAndFaceUpWhenDeckEmpty),
       allowFailedFaceUpPlay: Boolean(parsed.allowFailedFaceUpPlay),
       decksCount,
       burnCount: decksCount === 2 ? 6 : 4,
       cardRules,
+      alwaysPlayable,
       voiceEnabled: Boolean(parsed.voiceEnabled)
     };
   } catch {
@@ -88,7 +106,6 @@ export function getCreateGameConfig(config: GameConfig) {
     allowFailedFaceUpPlay: Boolean(config.allowFailedFaceUpPlay),
     voiceEnabled: Boolean(config.voiceEnabled),
     cardRules,
-    alwaysPlayable: CARD_VALUES.filter((value) => ["JOKER", "TRANSPARENT"].includes(cardRules[String(value)])),
     canPlayAgain: CARD_VALUES.filter((value) => cardRules[String(value)] === "BURNER")
   };
 }
