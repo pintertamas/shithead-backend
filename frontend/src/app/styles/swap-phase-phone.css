@@ -10,7 +10,7 @@
   /* The page is exactly the visible height above the browser toolbars (svh, not dvh). */
   .game-page.setup-phase.phone-table {
     height: 100vh;
-    height: 100svh;
+    height: var(--app-h);
   }
 
   /* Setup block: one compact column with fixed line heights (the own-card budget in seat-panels.css counts on them). */
@@ -108,6 +108,6 @@
 
   /* The same bottom offset as the play phase (table-mobile.css), so the chat button stays in place between phases. */
   body:has(.game-page.setup-phase.phone-table) .chat-fab {
-    bottom: max(8px, env(safe-area-inset-bottom, 0px));
+    bottom: max(8px, var(--safe-bottom));
   }
 }

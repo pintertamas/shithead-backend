@@ -44,7 +44,7 @@ const DEFAULT_CARD_RULES: Record<string, CardRule> = {
 /** The only ranks that start always playable. */
 const DEFAULT_ALWAYS_PLAYABLE = [2, 8];
 
-/** Rules that turn on a rank's always playable switch when they are chosen. */
+/** Choosing one of these rules turns a rank's always playable switch on; choosing any other turns it off. */
 export function turnsOnAlwaysPlayable(rule: CardRule): boolean {
   return rule === "JOKER" || rule === "TRANSPARENT";
 }

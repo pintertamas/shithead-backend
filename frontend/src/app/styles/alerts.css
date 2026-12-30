@@ -4,7 +4,7 @@
 
 .toast-layer {
   position: fixed;
-  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  top: calc(var(--safe-top) + 12px);
   left: 0;
   right: 0;
   z-index: 950; /* above page content and popups, below full-screen modals (1000) */

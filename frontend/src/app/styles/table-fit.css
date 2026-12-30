@@ -8,13 +8,13 @@
 
 body:has(.game-page) {
   height: 100vh;
-  height: 100svh;
+  height: var(--app-h);
   overflow: hidden;
 }
 
 .app-shell:has(> .game-page) {
   height: 100vh;
-  height: 100svh;
+  height: var(--app-h);
   min-height: 0;
   overflow: hidden;
 }
@@ -24,7 +24,7 @@ body:has(.game-page) {
   display: flex;
   flex-direction: column;
   height: 100vh;
-  height: 100svh;
+  height: var(--app-h);
   min-height: 0;
   padding: 8px clamp(8px, 1.6vw, 20px) 10px;
   overflow: hidden;

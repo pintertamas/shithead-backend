@@ -60,11 +60,11 @@
 }
 
 /* Wide screens: the side column (log and chat) sits beside the board, so the board is narrower and the
-   page is 100dvh tall with the side column in the same height. */
+   page is var(--dyn-h) tall with the side column in the same height. */
 @media (min-width: 900px) {
   .game-page .game-board {
     --board-w: calc(min(1480px, 100vw - var(--safe-left) - var(--safe-right)) - 2 * clamp(8px, 1.6vw, 20px) - clamp(260px, 22vw, 320px) - 20px);
-    --board-h: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 62px);
+    --board-h: calc(var(--dyn-h) - var(--safe-top) - var(--safe-bottom) - 62px);
   }
 }
 

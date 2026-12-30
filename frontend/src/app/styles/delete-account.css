@@ -27,7 +27,7 @@
 /* Two classes so this beats the generic .modal rule (text-align: center) from layout.css. */
 .modal.delete-account-dialog {
   width: 100%;
-  max-height: calc(100dvh - 32px - 2 * max(var(--safe-top), var(--safe-bottom)));
+  max-height: calc(var(--dyn-h) - 32px - 2 * max(var(--safe-top), var(--safe-bottom)));
   overflow-y: auto;
   text-align: left;
   border-color: rgba(255, 107, 107, 0.45);

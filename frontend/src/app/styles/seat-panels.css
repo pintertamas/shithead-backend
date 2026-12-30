@@ -17,7 +17,7 @@
 }
 
 /* ---------- Swap phase, phones (portrait): the opponents are chips, so the own cards get the spare height.
-   Height: 100svh minus what the rest of the screen takes, 380px in all (header about 70px, the fixed-height setup
+   Height: var(--app-h) minus what the rest of the screen takes, 380px in all (header about 70px, the fixed-height setup
    block about 170px, the own panel's frame about 50px, the log line and gaps about 90px; see swap-phase-phone.css).
    Two card rows (hand and face-up) take 2.8 card widths. Width: three hand cards and three stack slots must fit
    the panel. The 44px floor is for very narrow screens. ---------- */

@@ -13,12 +13,23 @@
   --card-border: rgba(225, 213, 174, 0.2);
   --shadow: 0 18px 38px rgba(5, 18, 13, 0.35);
   --radius: 18px;
+  /* Screen heights: lib/appHeight.ts replaces them with the measured one in the iPhone home screen app. */
+  --app-h: 100vh;
+  --dyn-h: 100vh;
+  --view-gap: 0px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
-  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-bottom: max(0px, env(safe-area-inset-bottom, 0px) - var(--view-gap));
   --safe-left: env(safe-area-inset-left, 0px);
   /* Usable screen height, without the status bar and the home indicator. Card sizes are derived from it. */
-  --fit-h: calc(100svh - var(--safe-top) - var(--safe-bottom));
+  --fit-h: calc(var(--app-h) - var(--safe-top) - var(--safe-bottom));
+}
+
+@supports (height: 100svh) {
+  :root {
+    --app-h: 100svh;
+    --dyn-h: 100dvh;
+  }
 }
 
 * {
@@ -38,14 +49,14 @@ body {
   font-family: "Space Grotesk", system-ui, sans-serif;
   color: #f5edda;
   min-height: 100vh;
-  min-height: 100svh;
+  min-height: var(--app-h);
   overscroll-behavior-y: none;
 }
 
 body::before {
   content: "";
   position: fixed;
-  inset: 0;
+  inset: 0 0 calc(-1 * var(--view-gap));
   z-index: -1;
   pointer-events: none;
   background: radial-gradient(ellipse at 50% 0%, #315a43 0%, #1d4334 44%, #10291f 100%);
@@ -66,7 +77,7 @@ input, select {
 
 .app-shell {
   min-height: 100vh;
-  min-height: 100svh;
+  min-height: var(--app-h);
   display: flex;
   flex-direction: column;
 }
@@ -78,6 +89,13 @@ input, select {
 .title {
   font-family: "Fraunces", serif;
   letter-spacing: 0.3px;
+}
+
+/* Menu screens use the default font for every heading, like Home; the serif is for the game table and sign-in. */
+.lobby-page .title,
+.lobby-page .game-card-owner {
+  font-family: inherit;
+  letter-spacing: normal;
 }
 
 .glass {

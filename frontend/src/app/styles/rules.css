@@ -14,10 +14,10 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   padding:
-    calc(16px + env(safe-area-inset-top))
-    calc(16px + env(safe-area-inset-right))
-    calc(16px + env(safe-area-inset-bottom))
-    calc(16px + env(safe-area-inset-left));
+    calc(16px + var(--safe-top))
+    calc(16px + var(--safe-right))
+    calc(16px + var(--safe-bottom))
+    calc(16px + var(--safe-left));
   background: rgba(4, 6, 12, 0.72);
 }
 
@@ -135,7 +135,7 @@
 @media (max-width: 520px) {
   /* Bottom sheet: pinned to the bottom edge, overflow still goes downward only. */
   .howto-backdrop {
-    padding: calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));
+    padding: calc(8px + var(--safe-top)) calc(8px + var(--safe-right)) calc(8px + var(--safe-bottom)) calc(8px + var(--safe-left));
   }
   .howto-dialog { margin: auto auto 0; max-height: 92vh; max-height: 92svh; border-radius: 16px 16px 0 0; }
   .howto-special-list li { grid-template-columns: 1fr; }

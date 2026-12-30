@@ -52,7 +52,7 @@
 @media (min-width: 900px) {
   /* Fill the viewport: the two columns take whatever height the top bar leaves, and their contents scroll inside. */
   .room-page {
-    height: 100dvh;
+    height: var(--dyn-h);
     box-sizing: border-box;
   }
 
