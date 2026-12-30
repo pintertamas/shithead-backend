@@ -4,7 +4,6 @@ import {
   CARD_VALUES,
   CardRule,
   GameConfig as GameConfigType,
-  isAlwaysPlayableByDefault,
   loadGameConfig,
   saveGameConfig
 } from "../config/gameConfig";
@@ -94,19 +93,17 @@ export default function GameConfig() {
     setConfig((current) => ({ ...current, ...patch }));
   };
 
-  const withAlwaysPlayable = (ranks: number[], value: number, on: boolean) =>
-    CARD_VALUES.filter((rank) => (rank === value ? on : ranks.includes(rank)));
-
   const setAlwaysPlayable = (value: number, on: boolean) => {
-    setConfig((current) => ({ ...current, alwaysPlayable: withAlwaysPlayable(current.alwaysPlayable, value, on) }));
+    setConfig((current) => ({
+      ...current,
+      alwaysPlayable: CARD_VALUES.filter((rank) => (rank === value ? on : current.alwaysPlayable.includes(rank)))
+    }));
   };
 
-  // A newly chosen rule starts with its usual always-playable setting; the switch can change it afterwards.
   const selectRule = (value: number, rule: CardRule) => {
     setConfig((current) => ({
       ...current,
-      cardRules: { ...current.cardRules, [String(value)]: rule },
-      alwaysPlayable: withAlwaysPlayable(current.alwaysPlayable, value, isAlwaysPlayableByDefault(rule))
+      cardRules: { ...current.cardRules, [String(value)]: rule }
     }));
   };
 

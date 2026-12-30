@@ -301,7 +301,7 @@ Rules worth knowing:
 | 10 | `BURNER` | After-effect: burns the pile; player plays again |
 | other | `DEFAULT` | Next card must be ≥ |
 
-Cards whose rank is in `alwaysPlayable` bypass `canPlay`. It defaults to the JOKER/TRANSPARENT ranks and is set per rank, independently of the rule, by the "Always playable" switch on `/config`; a rank left out follows the pile like any other card but keeps its effect. A pile burns when the top `burnCount` cards (4 with one deck, 6 with two) share a value.
+Cards whose rank is in `alwaysPlayable` bypass `canPlay`. On `/config` it defaults to ranks 2 and 8 whatever rules are picked (create-game falls back to the JOKER/TRANSPARENT ranks only when the client omits it), and is set per rank, independently of the rule, by the "Always playable" switch on `/config`; a rank left out follows the pile like any other card but keeps its effect. A pile burns when the top `burnCount` cards (4 with one deck, 6 with two) share a value.
 
 ### Activity Feed, Chat, Nudge
 

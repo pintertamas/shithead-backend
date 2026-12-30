@@ -41,14 +41,8 @@ const DEFAULT_CARD_RULES: Record<string, CardRule> = {
   "14": "DEFAULT"
 };
 
-/** Whether a rule makes its rank always playable unless the player chooses otherwise. */
-export function isAlwaysPlayableByDefault(rule: CardRule): boolean {
-  return rule === "JOKER" || rule === "TRANSPARENT";
-}
-
-function defaultAlwaysPlayable(cardRules: Record<string, CardRule>): number[] {
-  return CARD_VALUES.filter((value) => isAlwaysPlayableByDefault(cardRules[String(value)]));
-}
+/** Independent of the card rules: changing a rank's rule does not change whether it is always playable. */
+const DEFAULT_ALWAYS_PLAYABLE = [2, 8];
 
 export const DEFAULT_GAME_CONFIG: GameConfig = {
   allowMixedHandAndFaceUpWhenDeckEmpty: false,
@@ -56,7 +50,7 @@ export const DEFAULT_GAME_CONFIG: GameConfig = {
   decksCount: 1,
   burnCount: 4,
   cardRules: DEFAULT_CARD_RULES,
-  alwaysPlayable: defaultAlwaysPlayable(DEFAULT_CARD_RULES),
+  alwaysPlayable: DEFAULT_ALWAYS_PLAYABLE,
   voiceEnabled: false
 };
 
@@ -74,11 +68,10 @@ export function loadGameConfig(): GameConfig {
       const rule = rules[String(value)];
       if (CARD_RULES.includes(rule as CardRule)) cardRules[String(value)] = rule as CardRule;
     }
-    // Configurations saved before this option existed keep the behaviour their rules implied.
     const savedAlwaysPlayable = parsed.alwaysPlayable;
     const alwaysPlayable = Array.isArray(savedAlwaysPlayable)
       ? CARD_VALUES.filter((value) => savedAlwaysPlayable.includes(value))
-      : defaultAlwaysPlayable(cardRules);
+      : DEFAULT_ALWAYS_PLAYABLE;
     return {
       allowMixedHandAndFaceUpWhenDeckEmpty: Boolean(parsed.allowMixedHandAndFaceUpWhenDeckEmpty),
       allowFailedFaceUpPlay: Boolean(parsed.allowFailedFaceUpPlay),
