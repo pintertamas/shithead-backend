@@ -215,7 +215,7 @@ button.rt-card, button.rt-back { cursor: pointer; }
 /* Everyone's table cards, yours included, show one large number and one suit. */
 .rt-page .rt-stack .rt-card .playing-card-corner { height: 1em; overflow: hidden; font-size: calc(var(--cw) * 0.56); line-height: 1; letter-spacing: -0.06em; }
 .rt-page .rt-stack .rt-card .playing-card-center { font-size: calc(var(--cw) * 0.54); }
-.rt-seat.is-turn > button { background: var(--rt-act); color: var(--rt-act-ink); box-shadow: 0 0 0 4px var(--rt-act); }
+.rt-seat.is-turn > button { background: var(--rt-act); color: var(--rt-act-ink); }
 .rt-seat.is-speaking > button { box-shadow: 0 0 0 3px #8df0b4; }
 .rt-seat-own.is-turn { border-radius: 24px; box-shadow: 0 0 0 3px var(--rt-act); }
 .rt-turn.is-speaking h1 { text-decoration: underline 4px #8df0b4; text-underline-offset: 6px; }
@@ -433,7 +433,6 @@ html[data-table="round"] :is(.chat-panel, .chat-sheet) .chat-send:disabled { bac
 .is-phone .rt-seat-side { left: 2%; }
 .is-phone .rt-seat-side.is-right { right: 2%; left: auto; }
 .is-phone .rt-seat > button { gap: 3px; padding: 5px 2px; }
-.is-phone .rt-seat.is-turn > button { box-shadow: 0 0 0 3px var(--rt-act); }
 .is-phone .rt-seat .rt-seat-name { font-size: 14px; }
 .is-phone .rt-seat-status { font-size: 13px; }
 .is-phone .rt-seat .rt-stacks { gap: 2px; }
