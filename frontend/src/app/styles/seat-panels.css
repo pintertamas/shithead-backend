@@ -24,7 +24,7 @@
 
 @media (max-width: 700px) and (orientation: portrait) {
   .game-page.setup-phase.phone-table .game-board .game-seat-own {
-    --card-w: clamp(44px, min(calc((100svh - 380px) / 2.8), calc((100vw - 60px) / 3.1)), 104px);
+    --card-w: clamp(44px, min(calc((var(--fit-h) - 380px) / 2.8), calc((100vw - 60px) / 3.1)), 104px);
     --card-h: calc(var(--card-w) * 7 / 5);
     --card-corner-fs: calc(var(--card-w) * 0.22);
     --card-center-fs: calc(var(--card-w) * 0.46);

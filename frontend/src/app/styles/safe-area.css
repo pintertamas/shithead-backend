@@ -1,0 +1,35 @@
+/*
+ * Installed app on a notched phone (viewport-fit=cover): the page also covers the status bar and the home indicator.
+ * The space for them is a transparent border, so backgrounds still reach the screen edges and the many per-screen
+ * paddings stay as they are. All insets are 0 in a normal browser tab. --fit-h (theme.css) is the height in between.
+ * Loaded last (main.tsx).
+ */
+
+.page,
+.login-screen,
+.auth-screen,
+.route-skeleton-bare,
+.app-shell > .lobby-content {
+  border: 0 solid transparent;
+  border-width: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  background-origin: border-box;
+}
+
+/* Menu screens: the navigation is sticky, so it covers the status bar itself. */
+.lobby-page.page { border-width: 0; }
+
+.lobby-sidebar {
+  border: 0 solid transparent;
+  border-width: var(--safe-top) 0 var(--safe-bottom) var(--safe-left);
+  background-origin: border-box;
+}
+
+.lobby-main {
+  border: 0 solid transparent;
+  border-width: var(--safe-top) var(--safe-right) var(--safe-bottom) 0;
+}
+
+@media (max-width: 650px) {
+  .lobby-sidebar { border-width: var(--safe-top) var(--safe-right) 0 var(--safe-left); }
+  .lobby-main { border-width: 0 var(--safe-right) var(--safe-bottom) var(--safe-left); }
+}

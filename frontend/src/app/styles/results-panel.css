@@ -4,7 +4,7 @@
   inset: 0;
   margin: auto;
   height: fit-content;
-  max-height: calc(100dvh - 32px);
+  max-height: calc(100dvh - 32px - 2 * max(var(--safe-top), var(--safe-bottom)));
   overflow-y: auto;
   z-index: 850;
   width: min(380px, calc(100vw - 32px));

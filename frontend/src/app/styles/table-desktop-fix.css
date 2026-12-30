@@ -44,7 +44,7 @@
      piles, the Play row and their gaps (the 400px constant). Width: n opponent panels of (3w + 34px) with
      10px gaps must fit on one row. */
   .game-page .game-board {
-    --board-w: calc(min(1480px, 100vw) - 2 * clamp(8px, 1.6vw, 20px));
+    --board-w: calc(min(1480px, 100vw - var(--safe-left) - var(--safe-right)) - 2 * clamp(8px, 1.6vw, 20px));
     --board-h: calc(78dvh - 78px);
     --rows-h: calc(var(--board-h) - 2px - 2 * clamp(6px, 1.2dvh, 14px) - 2 * clamp(4px, 1.2dvh, 12px));
     --board-inner-w: calc(var(--board-w) - 2 * clamp(8px, 1.4vw, 18px) - 2px);
@@ -63,8 +63,8 @@
    page is 100dvh tall with the side column in the same height. */
 @media (min-width: 900px) {
   .game-page .game-board {
-    --board-w: calc(min(1480px, 100vw) - 2 * clamp(8px, 1.6vw, 20px) - clamp(260px, 22vw, 320px) - 20px);
-    --board-h: calc(100dvh - 62px);
+    --board-w: calc(min(1480px, 100vw - var(--safe-left) - var(--safe-right)) - 2 * clamp(8px, 1.6vw, 20px) - clamp(260px, 22vw, 320px) - 20px);
+    --board-h: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 62px);
   }
 }
 
