@@ -28,12 +28,12 @@
 
 ## 1. Repository Overview
 
-The card game *Shithead* as a serverless app: a React SPA on GitHub Pages, AWS API Gateway (REST + WebSocket), one Java game Lambda, one Go "glue" binary, DynamoDB and Cognito. All game logic runs server-side; state is pushed to clients over WebSocket. Voice chat uses LiveKit Cloud.
+The card game *Shithead* as a serverless app: a React SPA on Cloudflare Workers static assets, AWS API Gateway (REST + WebSocket), one Java game Lambda, one Go "glue" binary, DynamoDB and Cognito. All game logic runs server-side; state is pushed to clients over WebSocket. Voice chat uses LiveKit Cloud.
 
 ### Owner Priorities (do not change without asking)
 
 - **Cost is the number one priority.** Stay inside the AWS free tier and the LiveKit free plan: on-demand DynamoDB, no provisioned concurrency, no NAT/ECS/always-on compute, no paid add-ons.
-- **Hosting stays on GitHub Pages** for the frontend.
+- **Hosting is Cloudflare Workers static assets** at `https://shithead.tamaspinter.com` for the frontend.
 - **SnapStart stays enabled** on the Java Lambda (`snap_start { apply_on = "PublishedVersions" }`, invoked through alias `LIVE`).
 - **Game logic stays in Java; small glue stays in Go.** Do not reintroduce Python Lambdas or per-route Java functions.
 
@@ -77,7 +77,7 @@ shithead-backend/
 │   ├── state_bucket_init/           # One-off S3 state bucket
 │   └── terraform/                   # Root module: cognito, lambda, dynamodb, api_gateway, cloudwatch
 │       └── ecr/, ecs/               # LEGACY modules, not referenced from main.tf
-├── frontend/                        # Vite + React SPA (GitHub Pages)
+├── frontend/                        # Vite + React SPA (Cloudflare Workers, wrangler.jsonc)
 ├── scripts/test-ws.sh               # Manual wscat WebSocket test
 ├── Dockerfile, deploy.sh, deploy.ps1  # LEGACY (container build / local apply); do not use for deploys
 ├── pom.xml                          # Root aggregator (parent spring-boot-starter-parent 3.4.5)
@@ -155,7 +155,7 @@ Suppress narrowly and only with a reason, e.g. `@SuppressWarnings("PMD.Cognitive
 ### Request Flow
 
 ```
-Browser (GitHub Pages SPA)
+Browser (Cloudflare Workers SPA)
   ├── REST  → API Gateway REST (Cognito authorizer, stage prod)
   │            ├── POST /create-game ─────────────────────────────→ glue (Go)
   │            └── every other route ─────────────────────────────→ game-api:LIVE (Java)
@@ -221,7 +221,7 @@ Env vars of the game API: `GAME_SESSIONS_TABLE`, `USERS_TABLE`, `WS_CONNECTIONS_
 | `httpMethod` + path/resource `/livekit/webhook` | `voice_webhook.go` | See "Voice usage counter". |
 | any other `httpMethod` | `games.go` | `POST /create-game` (see below). |
 
-**create-game**: requires the Cognito `sub` (401 otherwise). `config.go` validates `config` strictly: `decksCount` 1 or 2 (burn count derived: 4 or 6), `faceDownCount`/`faceUpCount`/`handCount` integers 0..10 (default 3), booleans `allowMixedHandAndFaceUpWhenDeckEmpty`, `allowFailedFaceUpPlay`, `voiceEnabled` must be real booleans, `cardRules` values from `DEFAULT|JOKER|SMALLER|TRANSPARENT|REVERSE|BURNER` for ranks 2..14 (unset ranks = `DEFAULT`; `alwaysPlayable` = JOKER/TRANSPARENT ranks, `canPlayAgain` = BURNER ranks); unknown keys ignored. Invalid → 400 `{"error":"Invalid game configuration"}` and nothing written. `voiceEnabled` requires `cognito:groups` to contain `game-admin` (array or bracketed string), else 403 `{"message":"Only administrators can enable voice chat."}`; with voice on, a month at 4,500 or more participant-minutes returns 409 (voice paused, see below). Then the caller's unstarted owned lobbies are handed to the next player or deleted, a random 6-character code (A-Z, 0-9) is chosen, and the item is written with `created_at` (ISO string), `updated_at` (epoch s) and `ttl` = now + 3600. Response `{"sessionId": "..."}` with CORS headers.
+**create-game**: requires the Cognito `sub` (401 otherwise). `config.go` validates `config` strictly: `decksCount` 1 or 2 (burn count derived: 4 or 6), `faceDownCount`/`faceUpCount`/`handCount` integers 0..10 (default 3), booleans `allowMixedHandAndFaceUpWhenDeckEmpty`, `allowFailedFaceUpPlay`, `voiceEnabled` must be real booleans, `cardRules` values from `DEFAULT|JOKER|SMALLER|TRANSPARENT|REVERSE|BURNER` for ranks 2..14 (unset ranks = `DEFAULT`; `alwaysPlayable` is an optional list of integer ranks 2..14 that defaults to the JOKER/TRANSPARENT ranks, `canPlayAgain` = BURNER ranks); unknown keys ignored. Invalid → 400 `{"error":"Invalid game configuration"}` and nothing written. `voiceEnabled` requires `cognito:groups` to contain `game-admin` (array or bracketed string), else 403 `{"message":"Only administrators can enable voice chat."}`; with voice on, a month at 4,500 or more participant-minutes returns 409 (voice paused, see below). Then the caller's unstarted owned lobbies are handed to the next player or deleted, a random 6-character code (A-Z, 0-9) is chosen, and the item is written with `created_at` (ISO string), `updated_at` (epoch s) and `ttl` = now + 3600. Response `{"sessionId": "..."}` with CORS headers.
 
 **Abandoned-game janitor** (`janitor.go`, `connection_check.go`; rule in `infra/terraform/lambda/janitor.tf`, `rate(5 minutes)`): scans every unfinished game, both waiting lobbies and started games. A game is deleted only when its `started` attribute is a real BOOL (otherwise skipped), its last activity (`updated_at`, else `created_at`, else `ttl` - 3600) is older than `janitorGracePeriod` = 15 minutes, **and** it has no live connection. Liveness: every row in the connection registry's `game_session_id-index` whose `ttl` is in the future (a row without `ttl` counts) is confirmed with API Gateway `GetConnection` (SigV4-signed `GET {WS_MANAGEMENT_ENDPOINT}/@connections/{id}`, 3 s timeout). HTTP 200 keeps the game; HTTP 410 deletes that stale row and does not count; any other status, a timeout or a missing endpoint keeps the game. The delete is conditional (same `started` value, still unfinished, `updated_at` absent or not newer than scanned), so a game saved meanwhile survives; a query error skips the game. Finished games are never touched. About 8,640 invocations a month, inside the free tier, and it never calls the Java Lambda.
 
@@ -301,7 +301,7 @@ Rules worth knowing:
 | 10 | `BURNER` | After-effect: burns the pile; player plays again |
 | other | `DEFAULT` | Next card must be ≥ |
 
-Cards whose rank is in `alwaysPlayable` (JOKER/TRANSPARENT ranks) bypass `canPlay`. A pile burns when the top `burnCount` cards (4 with one deck, 6 with two) share a value.
+Cards whose rank is in `alwaysPlayable` bypass `canPlay`. It defaults to the JOKER/TRANSPARENT ranks and is set per rank, independently of the rule, by the "Always playable" switch on `/config`; a rank left out follows the pile like any other card but keeps its effect. A pile burns when the top `burnCount` cards (4 with one deck, 6 with two) share a value.
 
 ### Activity Feed, Chat, Nudge
 
@@ -320,7 +320,7 @@ Cards whose rank is in `alwaysPlayable` (JOKER/TRANSPARENT ranks) bypass `canPla
 ### Profiles, Admin, Browse, Voice, Account Deletion
 
 - **Profile**: `GET /profile` returns `username` and `canClearGames` (= caller is in `game-admin`). `PUT /profile` changes the nickname (2–24 letters, digits, spaces, `-`, `_`; else 400). `UsernameReservationRepository` reserves unique nicknames (case-insensitive; a hidden claim row `__username__#<normalized>` with `owner_user_id`, written transactionally). Taken → 409. A rename is copied into every game item that contains the player.
-- **Blocking**: users item `blocked` (missing = false), written only by `UserProfileRepository.setBlocked`; profile saves use `withoutBlockedFlag()` + ignore-nulls so they never reset it. `BlockedUserGuard.isBlocked` is checked at the top of `accountManagement` (except `DELETE /profile`), in join/leave/start/raise decks/state, the voice token and the WS handlers (play, setup, chat, nudge, pickup); response 403 `{"message":"Your account has been blocked."}`. Leaderboards are not guarded. The authorizer denies blocked users at `$connect`.
+- **Blocking**: users item `blocked` (missing = false), written only by `UserProfileRepository.setBlocked`; profile saves use `withoutBlockedFlag()` + ignore-nulls so they never reset it. `BlockedUserGuard.isBlocked` is checked at the top of `accountManagement` (except `DELETE /profile`), in join/leave/start/raise decks/state, the voice token and the WS handlers (play, setup, chat, nudge, pickup); response 403 `{"message":"Your account has been blocked."}`. Leaderboards are not guarded, but `UserProfileRepository.topLeaderboard` leaves blocked users out of the global one (session standings still list them). The authorizer denies blocked users at `$connect`.
 - **Admin** (`game-admin` group from `cognito:groups`): `GET /admin/users` (scan; skips `__username__#` claim rows, `__voice_` rows and `bot-type-` rating rows); `POST /admin/users/{userId}/block|unblock` (self-block refused; then best-effort closes the user's connections via `UserConnectionService` and removes them from unstarted lobbies via `LobbyMembershipService`); `POST /admin/doomsday` closes every WS connection and deletes **every** game item (profiles and Elo untouched).
 - **Browse** (`GET /games`): unfinished games whose `ttl` has not passed, newest first, max 50, with `status` `waiting`/`in_progress`, `playerCount`, `decksCount` and `maxPlayers` = `GameSession.seatCapacity(...)`.
 - **Voice** (LiveKit): `voiceEnabled` is part of the game config (only game-admins can enable it at create time) and exposed as `GameStateView.voiceEnabled`. `POST /games/{sessionId}/voice-token` → `{url, token, room}` (room = session id). Errors: 401 no `sub`, 404 unknown game, 403 non-player or voice off, 503 `Voice chat is not configured` when any `LIVEKIT_*` value is empty, 503 `Voice chat is paused until next month...` when `__voice_usage#YYYY-MM` (UTC, consistent read) is at 5,000 minutes or more, and 503 `Voice chat is unavailable right now.` when that item cannot be read or is not a number (fail closed). The token is an HS256 JWT built with the JDK only, valid 2 h, `video` grant for that room, microphone publishing only. Never log the secret or tokens.
@@ -351,7 +351,7 @@ Cards whose rank is in `alwaysPlayable` (JOKER/TRANSPARENT ranks) bypass `canPla
 
 ### Frontend (`frontend/`)
 
-- **Routing** (`src/app/routes.tsx`, BrowserRouter with the `VITE_BASE_PATH` base as basename; `public/404.html` and the CI copy of `index.html` to `404.html` make deep links work on Pages): `/login`, `/auth/callback`, inside `MenuLayout` (desktop sidebar / phone navigation): `/lobby`, `/profile`, `/config`, `/leaderboard`, `/leaderboard/:sessionId`, `/games`, `/admin`; bare: `/room/:sessionId`, `/game/:sessionId`. Everything except Login and Lobby is lazy (`routeModules.ts` loaders + `components/LazyRoute.tsx` skeleton fallback); `components/PrefetchNavLink.tsx` and `lib/prefetch.ts` prefetch chunks and data on hover/focus/touch/visibility; `lib/chunkReload.ts` reloads once when a stale chunk fails after a deploy.
+- **Routing** (`src/app/routes.tsx`, BrowserRouter with the `VITE_BASE_PATH` base as basename; `not_found_handling: single-page-application` in `frontend/wrangler.jsonc` makes deep links work): `/login`, `/auth/callback`, inside `MenuLayout` (desktop sidebar / phone navigation): `/lobby`, `/profile`, `/config`, `/leaderboard`, `/leaderboard/:sessionId`, `/games`, `/admin`; bare: `/room/:sessionId`, `/game/:sessionId`. Everything except Login and Lobby is lazy (`routeModules.ts` loaders + `components/LazyRoute.tsx` skeleton fallback); `components/PrefetchNavLink.tsx` and `lib/prefetch.ts` prefetch chunks and data on hover/focus/touch/visibility; `lib/chunkReload.ts` reloads once when a stale chunk fails after a deploy.
 - **Data** (`src/app/data/`): TanStack Query; keys namespaced per user `['u', sub, ...]` (`keys.ts`); only profile, games and leaderboards are persisted to localStorage (`isPersistedQueryKey`; admin lists and game state stay in memory), 7-day max age, busted by `APP_VERSION`; `AppDataProvider` clears the cache on user switch, on account block and via `onAuthCleared`. Freshness (`TTL` in `queries.ts`): profile 5 min, global leaderboard 1 min, session leaderboard 5 min, games 5 s (and refetched every 5 s while the Games screen is mounted, paused in hidden tabs), admin users 30 s. Lobby top 3 and the Leaderboard share one 100-row `/leaderboard/top` query.
 - **Auth** (`src/app/auth/`): `authStore.ts` keeps the session in localStorage `shithead_auth`; a timer refreshes 2 minutes before the ID token expires and `getFreshToken()` refreshes first when less than 1 minute remains; `api/client.ts` `apiFetch` retries once after a 401 (`refreshAfterUnauthorized`). `claims.ts` decodes the ID token (`getUserId`, `isAdmin`). `accountBlocked.ts` (403 with the blocked message → full-screen `AccountBlockedGate`), `accountDeleted.ts` (notice on `/login` after deletion).
 - **API clients** (`src/app/api/`): `client.ts` (`apiFetch`, `throwForError`, `ApiError`), `game.ts` (REST calls incl. `raiseDecks`, `addBot`/`removeBot`, `playBotTurn`, and `openGameSocket` with `?game_session_id=&token=`), `games.ts`, `leaderboard.ts`, `profile.ts`, `admin.ts`, `voice.ts`. REST calls go to `VITE_API_BASE_URL`; create-game is just another REST path.
@@ -473,19 +473,19 @@ Add a loader to `routeModules.ts`, a `routeScreen(...)` + `<LazyRoute>` route in
 - Work on a feature branch `<type>/<short-description>` (e.g. `feat/ten-players`, `fix/janitor-stale-lobbies`) and open a PR to `main`.
 - Commits follow Conventional Commits: `<type>(<scope>): <description>` with types `feat`, `fix`, `refactor`, `test`, `chore`, `docs`, `style`, `ci`, `revert`.
 - CI (`Code Quality & Tests`) must be green before merge. PRs are merged with **merge commits** (no squash/rebase).
-- Merging to `main` deploys: backend paths (`backend/**`, `glue-go/**`, `infra/**`, `pom.xml`, `Dockerfile`) run **Deploy Backend** (build JAR + glue zip, `terraform apply` to production); `frontend/**` or the workflow file run **Deploy Frontend** to GitHub Pages. `workflow_dispatch` runs both.
+- Merging to `main` deploys: backend paths (`backend/**`, `glue-go/**`, `infra/**`, `pom.xml`, `Dockerfile`) run **Deploy Backend** (build JAR + glue zip, `terraform apply` to production); `frontend/**` or the workflow file run **Deploy Frontend** to Cloudflare Workers (`wrangler deploy`). `workflow_dispatch` runs both.
 - Terraform is applied **only by CI**. Never run `terraform apply`/`plan` against the real state locally, and never let two backend deploys overlap (no state lock).
 
 ### CI (`.github/workflows/ci-cd.yaml`)
 
-Jobs: `changes` (`dorny/paths-filter@v4`), `test` (Java verify with `-P codeQuality`, Go vet + test, frontend `npm ci && npm run build`, `npm run size`), `deploy-backend`, `deploy-frontend`. Runners pinned to `ubuntu-24.04`. Actions: `actions/checkout@v7`, `actions/setup-java@v6` (temurin 17), `actions/setup-go@v7` (1.24), `actions/setup-node@v7` (20), `aws-actions/configure-aws-credentials@v6`, `hashicorp/setup-terraform@v4` (1.6.6, wrapper off), `actions/configure-pages@v6`, `actions/upload-pages-artifact@v5` (include hidden files for `.nojekyll`), `actions/deploy-pages@v5`. `deploy-backend` first waits for `shithead-*` functions to settle and sets SnapStart to `None` on functions that have it, then `terraform apply -parallelism=3` turns it back on from the Terraform config. Keep that pairing intact.
+Jobs: `changes` (`dorny/paths-filter@v4`), `test` (Java verify with `-P codeQuality`, Go vet + test, frontend `npm ci && npm run build`, `npm run size`), `deploy-backend`, `deploy-frontend`. Runners pinned to `ubuntu-24.04`. Actions: `actions/checkout@v7`, `actions/setup-java@v6` (temurin 17), `actions/setup-go@v7` (1.24), `actions/setup-node@v7` (20), `aws-actions/configure-aws-credentials@v6`, `hashicorp/setup-terraform@v4` (1.6.6, wrapper off), wrangler 4 through `npx` (Node 22 in `deploy-frontend`). `changes` fails non-PR runs when the Cloudflare secrets are missing, before anything deploys. `deploy-backend` first waits for `shithead-*` functions to settle and sets SnapStart to `None` on functions that have it, then `terraform apply -parallelism=3` turns it back on from the Terraform config. Keep that pairing intact.
 
 ### Required GitHub Configuration (names only)
 
 | Kind | Names |
 |---|---|
-| Secrets | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` |
-| Variables | `AWS_REGION`, `VPC_ID`, `SUBNETS_JSON`, `APP_URL`, `LIVEKIT_URL`, `VITE_API_BASE_URL`, `VITE_WS_BASE_URL`, `VITE_COGNITO_DOMAIN`, `VITE_COGNITO_CLIENT_ID`, optional `VITE_BASE_PATH`, `VITE_COGNITO_REDIRECT_URI`, `VITE_COGNITO_LOGOUT_URI` (derived from `APP_URL` when set) |
+| Secrets | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` |
+| Variables | `AWS_REGION`, `VPC_ID`, `SUBNETS_JSON`, `LIVEKIT_URL`, `VITE_API_BASE_URL`, `VITE_WS_BASE_URL`, `VITE_COGNITO_DOMAIN`, `VITE_COGNITO_CLIENT_ID` (the app URL is fixed in the workflow: `APP_URL` and `TF_VAR_app_url`) |
 
 Empty LiveKit values keep voice chat off (token 503, every webhook rejected). Frontend local env: `frontend/.env` with the `VITE_*` names from `.env.example`.
 

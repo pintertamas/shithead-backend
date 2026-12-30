@@ -1,7 +1,8 @@
 // After a deploy, chunk files from the previous build may be gone. A failed chunk load reloads the page once.
+// The host answers unknown paths with index.html, which Safari reports as an invalid JavaScript MIME type.
 // sessionStorage holds the guard so a persistent failure (offline, broken build) cannot loop.
 const RELOAD_FLAG = "shithead_chunk_reload";
-const CHUNK_ERROR = /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed|Unable to preload CSS|ChunkLoadError/i;
+const CHUNK_ERROR = /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed|Unable to preload CSS|ChunkLoadError|is not a valid JavaScript MIME type/i;
 
 let reloading = false;
 let handlerInstalled = false;
