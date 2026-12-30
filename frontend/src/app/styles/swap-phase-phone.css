@@ -100,7 +100,7 @@
    (the board, the header and the log line take about 262px). */
 @media (max-width: 700px) and (orientation: landscape) {
   .game-page.setup-phase.phone-table .game-board .game-seat-own {
-    --card-w: clamp(30px, calc((100svh - 262px) / 2.8), 72px);
+    --card-w: clamp(30px, calc((var(--fit-h) - 262px) / 2.8), 72px);
     --card-h: calc(var(--card-w) * 7 / 5);
     --card-corner-fs: calc(var(--card-w) * 0.22);
     --card-center-fs: calc(var(--card-w) * 0.46);

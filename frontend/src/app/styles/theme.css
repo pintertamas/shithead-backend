@@ -13,6 +13,12 @@
   --card-border: rgba(225, 213, 174, 0.2);
   --shadow: 0 18px 38px rgba(5, 18, 13, 0.35);
   --radius: 18px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  /* Usable screen height, without the status bar and the home indicator. Card sizes are derived from it. */
+  --fit-h: calc(100svh - var(--safe-top) - var(--safe-bottom));
 }
 
 * {

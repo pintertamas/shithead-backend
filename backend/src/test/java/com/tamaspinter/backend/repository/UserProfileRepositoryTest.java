@@ -6,8 +6,10 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbEnhancedClient;
+import software.amazon.awssdk.enhanced.dynamodb.DynamoDbIndex;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbTable;
 import software.amazon.awssdk.enhanced.dynamodb.TableSchema;
+import software.amazon.awssdk.enhanced.dynamodb.model.Page;
 import software.amazon.awssdk.enhanced.dynamodb.model.UpdateItemEnhancedRequest;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
@@ -16,6 +18,7 @@ import software.amazon.awssdk.services.dynamodb.model.DeleteItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.UpdateItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.UpdateItemResponse;
 
+import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
@@ -65,6 +68,28 @@ class UserProfileRepositoryTest {
         assertTrue(captor.getValue().ignoreNulls());
         assertNull(((UserProfile) captor.getValue().item()).getBlocked());
         assertEquals("Ann", ((UserProfile) captor.getValue().item()).getUsername());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void topLeaderboard_skipsBlockedUsers_andFillsTheLimitFromLaterPages() {
+        // Given: the best player is blocked and the third player is on the second page
+        DynamoDbIndex<UserProfile> index = mock(DynamoDbIndex.class);
+        when(table.index("leaderboard-index")).thenReturn(index);
+        List<Page<UserProfile>> pages = List.of(
+                Page.create(List.of(ranked("blocked", 1300, true), ranked("a", 1200, null))),
+                Page.create(List.of(ranked("b", 1100, false), ranked("c", 1000, null))));
+        when(index.query(any(Consumer.class))).thenReturn(pages::iterator);
+
+        // When
+        List<UserProfile> top = repository.topLeaderboard(2);
+
+        // Then
+        assertEquals(List.of("a", "b"), top.stream().map(UserProfile::getUserId).toList());
+    }
+
+    private static UserProfile ranked(String userId, double elo, Boolean blocked) {
+        return UserProfile.builder().userId(userId).eloScore(elo).blocked(blocked).build();
     }
 
     @Test

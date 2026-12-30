@@ -193,6 +193,7 @@ public class UserProfileRepository {
         return result;
     }
 
+    /** The highest rated rows, best first. Blocked users are left out and do not use up the limit. */
     public List<UserProfile> topLeaderboard(int limit) {
         DynamoDbIndex<UserProfile> leaderboardIndex = table.index("leaderboard-index");
         QueryConditional condition = QueryConditional.keyEqualTo(k -> k.partitionValue(LEADERBOARD_PARTITION));
@@ -203,6 +204,7 @@ public class UserProfileRepository {
         // DynamoDB applies the limit per page, so stop collecting once enough entries were read.
         return pages.stream()
                 .flatMap(page -> page.items().stream())
+                .filter(profile -> !Boolean.TRUE.equals(profile.getBlocked()))
                 .limit(limit)
                 .collect(java.util.stream.Collectors.toList());
     }

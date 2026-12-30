@@ -185,6 +185,7 @@ html.chat-sheet-open body {
 
 html.chat-kb .chat-sheet {
   height: 100%;
+  padding-top: calc(12px + var(--safe-top));
   padding-bottom: 12px;
 }
 

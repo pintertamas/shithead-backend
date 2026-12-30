@@ -36,7 +36,7 @@
 
 .nudge-live {
   position: fixed;
-  top: 12px;
+  top: calc(12px + var(--safe-top));
   left: 50%;
   transform: translateX(-50%);
   z-index: 50;

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"slices"
 	"strconv"
 )
 
@@ -38,6 +39,7 @@ var (
 	errBoolField        = errors.New("boolean option must be true or false")
 	errCardRulesObject  = errors.New("cardRules must be an object")
 	errCardRuleValue    = errors.New("cardRules contains an unsupported rule")
+	errAlwaysPlayable   = errors.New("alwaysPlayable must be a list of ranks from 2 to 14")
 	validCardRuleValues = map[string]bool{
 		"DEFAULT": true, "JOKER": true, "SMALLER": true,
 		"TRANSPARENT": true, "REVERSE": true, "BURNER": true,
@@ -116,6 +118,14 @@ func buildGameConfig(requested map[string]any) (GameConfig, error) {
 		cfg.AlwaysPlayable = rankValues(rules, "JOKER", "TRANSPARENT")
 		cfg.CanPlayAgain = rankValues(rules, "BURNER")
 	}
+	// The client may choose the always playable ranks independently of the rules.
+	if rawRanks, present := requested["alwaysPlayable"]; present && rawRanks != nil {
+		ranks, err := parseRanks(rawRanks)
+		if err != nil {
+			return GameConfig{}, err
+		}
+		cfg.AlwaysPlayable = ranks
+	}
 	return cfg, nil
 }
 
@@ -147,6 +157,24 @@ func parseCardRules(raw any) (map[string]string, error) {
 		rules[name] = rule
 	}
 	return rules, nil
+}
+
+// parseRanks reads a list of ranks 2..14 and returns them ascending without duplicates.
+func parseRanks(raw any) ([]int, error) {
+	requested, ok := raw.([]any)
+	if !ok {
+		return nil, errAlwaysPlayable
+	}
+	ranks := make([]int, 0, len(requested))
+	for _, item := range requested {
+		number, isNumber := item.(float64)
+		if !isNumber || math.Trunc(number) != number || number < firstRank || number > lastRank {
+			return nil, errAlwaysPlayable
+		}
+		ranks = append(ranks, int(number))
+	}
+	slices.Sort(ranks)
+	return slices.Compact(ranks), nil
 }
 
 // rankValues lists, in ascending order, the ranks whose rule is one of names.

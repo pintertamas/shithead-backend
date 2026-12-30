@@ -12,7 +12,7 @@
 @media (max-width: 700px) {
   .game-page.phone-table {
     margin: 0;
-    padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+    padding: 6px;
   }
 
   .game-page.phone-table .game-stage,
@@ -601,7 +601,7 @@
    transparent card takes 15px more). Between the old 38px and 52px. */
 @media (max-width: 700px) and (orientation: portrait) {
   .game-page.phone-table:not(.setup-phase) .game-board .game-seat-own {
-    --own-card-w: clamp(38px, calc((100svh - 530px) / 2.8), 52px);
+    --own-card-w: clamp(38px, calc((var(--fit-h) - 530px) / 2.8), 52px);
     --card-w: var(--own-card-w);
     --card-h: calc(var(--card-w) * 7 / 5);
     --card-corner-fs: calc(var(--card-w) * 0.22);
@@ -644,7 +644,7 @@
   }
 
   .game-page.phone-table:not(.setup-phase) .game-board .game-seat-own {
-    --own-card-w: clamp(30px, calc((100svh - 263px) / 2.8), 38px);
+    --own-card-w: clamp(30px, calc((var(--fit-h) - 263px) / 2.8), 38px);
     --card-w: var(--own-card-w);
     --card-h: calc(var(--card-w) * 7 / 5);
     --card-corner-fs: calc(var(--card-w) * 0.22);

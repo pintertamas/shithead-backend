@@ -1,0 +1,14 @@
+{
+  "$schema": "https://raw.githubusercontent.com/cloudflare/workers-sdk/main/packages/wrangler/config-schema.json",
+  "name": "shithead",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  // A route, not a custom domain: the proxied DNS record for this hostname already exists.
+  "routes": [{ "pattern": "shithead.tamaspinter.com/*", "zone_name": "tamaspinter.com" }],
+  // Static files only, no Worker script. Unknown paths get index.html so deep links reach the router.
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  }
+}

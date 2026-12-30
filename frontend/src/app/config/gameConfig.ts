@@ -19,6 +19,8 @@ export type GameConfig = {
   decksCount: 1 | 2;
   burnCount: 4 | 6;
   cardRules: Record<string, CardRule>;
+  /** Ranks that can be played on any card, whatever their rule is. */
+  alwaysPlayable: number[];
   /** Only administrators can turn this on; the server rejects it for other players. */
   voiceEnabled: boolean;
 };
@@ -39,12 +41,21 @@ const DEFAULT_CARD_RULES: Record<string, CardRule> = {
   "14": "DEFAULT"
 };
 
+/** The only ranks that start always playable. */
+const DEFAULT_ALWAYS_PLAYABLE = [2, 8];
+
+/** Rules that turn on a rank's always playable switch when they are chosen. */
+export function turnsOnAlwaysPlayable(rule: CardRule): boolean {
+  return rule === "JOKER" || rule === "TRANSPARENT";
+}
+
 export const DEFAULT_GAME_CONFIG: GameConfig = {
   allowMixedHandAndFaceUpWhenDeckEmpty: false,
   allowFailedFaceUpPlay: false,
   decksCount: 1,
   burnCount: 4,
   cardRules: DEFAULT_CARD_RULES,
+  alwaysPlayable: DEFAULT_ALWAYS_PLAYABLE,
   voiceEnabled: false
 };
 
@@ -62,12 +73,17 @@ export function loadGameConfig(): GameConfig {
       const rule = rules[String(value)];
       if (CARD_RULES.includes(rule as CardRule)) cardRules[String(value)] = rule as CardRule;
     }
+    const savedAlwaysPlayable = parsed.alwaysPlayable;
+    const alwaysPlayable = Array.isArray(savedAlwaysPlayable)
+      ? CARD_VALUES.filter((value) => savedAlwaysPlayable.includes(value))
+      : DEFAULT_ALWAYS_PLAYABLE;
     return {
       allowMixedHandAndFaceUpWhenDeckEmpty: Boolean(parsed.allowMixedHandAndFaceUpWhenDeckEmpty),
       allowFailedFaceUpPlay: Boolean(parsed.allowFailedFaceUpPlay),
       decksCount,
       burnCount: decksCount === 2 ? 6 : 4,
       cardRules,
+      alwaysPlayable,
       voiceEnabled: Boolean(parsed.voiceEnabled)
     };
   } catch {
@@ -88,7 +104,6 @@ export function getCreateGameConfig(config: GameConfig) {
     allowFailedFaceUpPlay: Boolean(config.allowFailedFaceUpPlay),
     voiceEnabled: Boolean(config.voiceEnabled),
     cardRules,
-    alwaysPlayable: CARD_VALUES.filter((value) => ["JOKER", "TRANSPARENT"].includes(cardRules[String(value)])),
     canPlayAgain: CARD_VALUES.filter((value) => cardRules[String(value)] === "BURNER")
   };
 }

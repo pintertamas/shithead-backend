@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import {
   CARD_RULES,
   CARD_VALUES,
+  CardRule,
   GameConfig as GameConfigType,
   loadGameConfig,
-  saveGameConfig
+  saveGameConfig,
+  turnsOnAlwaysPlayable
 } from "../config/gameConfig";
 import RulesModal, { rankName, SpecialCardRule } from "../components/RulesModal";
 import { fetchProfile } from "../api/profile";
@@ -92,6 +94,22 @@ export default function GameConfig() {
     setConfig((current) => ({ ...current, ...patch }));
   };
 
+  const setAlwaysPlayable = (value: number, on: boolean) => {
+    setConfig((current) => ({
+      ...current,
+      alwaysPlayable: CARD_VALUES.filter((rank) => (rank === value ? on : current.alwaysPlayable.includes(rank)))
+    }));
+  };
+
+  const selectRule = (value: number, rule: CardRule) => {
+    setConfig((current) => ({
+      ...current,
+      cardRules: { ...current.cardRules, [String(value)]: rule }
+    }));
+    // Other rules leave the switch as the player set it.
+    if (turnsOnAlwaysPlayable(rule)) setAlwaysPlayable(value, true);
+  };
+
   const selectDeckCount = (decksCount: 1 | 2) => {
     updateConfig({ decksCount, burnCount: decksCount === 1 ? 4 : 6 });
   };
@@ -108,7 +126,8 @@ export default function GameConfig() {
   // Generated from the current (possibly unsaved) selections so the popup matches what the player picked.
   const specialRules: SpecialCardRule[] = CARD_VALUES.flatMap((value) => {
     const rule = config.cardRules[String(value)];
-    return rule && rule !== "DEFAULT" ? [{ value, rule }] : [];
+    const alwaysPlayable = config.alwaysPlayable.includes(value);
+    return rule !== "DEFAULT" || alwaysPlayable ? [{ value, rule, alwaysPlayable }] : [];
   });
 
   return (
@@ -211,12 +230,13 @@ export default function GameConfig() {
         <section className="glass card config-rules-card" aria-labelledby="card-rules-title">
           <h3 className="title" id="card-rules-title">Card Rules</h3>
           <p className="config-description">
-            Choose the existing special effect for each rank. These rules are saved with each game you create.
+            Choose the special effect for each rank, and whether it can be played on any card. When Always playable is off,
+            the rank has to follow the pile like any other card. These rules are saved with each game you create.
           </p>
           <div className="rules-table-scroll">
             <table className="rules-table">
               <thead>
-                <tr><th scope="col">Card rank</th><th scope="col">Rule</th></tr>
+                <tr><th scope="col">Card rank</th><th scope="col">Rule</th><th scope="col">Always playable</th></tr>
               </thead>
               <tbody>
                 {CARD_VALUES.map((value) => (
@@ -227,12 +247,20 @@ export default function GameConfig() {
                         className="input rules-select"
                         aria-label={`Rule for ${value}`}
                         value={config.cardRules[String(value)]}
-                        onChange={(event) => updateConfig({
-                          cardRules: { ...config.cardRules, [String(value)]: event.target.value as GameConfigType["cardRules"][string] }
-                        })}
+                        onChange={(event) => selectRule(value, event.target.value as CardRule)}
                       >
                         {CARD_RULES.map((rule) => <option key={rule} value={rule}>{ruleLabel(rule)}</option>)}
                       </select>
+                    </td>
+                    <td>
+                      <input
+                        className="rules-toggle"
+                        type="checkbox"
+                        role="switch"
+                        aria-label={`${rankName(value)} is always playable`}
+                        checked={config.alwaysPlayable.includes(value)}
+                        onChange={(event) => setAlwaysPlayable(value, event.target.checked)}
+                      />
                     </td>
                   </tr>
                 ))}
@@ -240,9 +268,9 @@ export default function GameConfig() {
             </table>
           </div>
           <ul className="config-note rule-list">
-            <li><strong>Joker</strong> is playable on anything.</li>
+            <li><strong>Joker</strong> lets any card follow it.</li>
             <li><strong>Smaller</strong> restricts the next card.</li>
-            <li><strong>Transparent</strong> ignores the card below it.</li>
+            <li><strong>Transparent</strong> is see-through: the card below it decides what can follow.</li>
             <li><strong>Reverse</strong> changes turn order.</li>
             <li><strong>Burner</strong> clears the pile and gives you another turn.</li>
           </ul>
@@ -275,7 +303,8 @@ function configSignature(config: GameConfigType): string {
     decksCount: config.decksCount,
     burnCount: config.burnCount,
     voiceEnabled: Boolean(config.voiceEnabled),
-    cardRules: CARD_VALUES.map((value) => config.cardRules[String(value)] ?? "DEFAULT")
+    cardRules: CARD_VALUES.map((value) => config.cardRules[String(value)] ?? "DEFAULT"),
+    alwaysPlayable: config.alwaysPlayable
   });
 }
 
