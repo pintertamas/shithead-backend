@@ -1,4 +1,5 @@
 import type { TableSettings } from "../lib/tableLook";
+import type { AdminTableSettings } from "./admin";
 import { apiFetch, throwForError } from "./client";
 
 export type UserProfile = {
@@ -6,6 +7,8 @@ export type UserProfile = {
   canClearGames: boolean;
   /** Missing when the server could not read them. */
   tables?: TableSettings;
+  /** For admins only: the settings they change on the admin page. */
+  tableSettings?: AdminTableSettings;
 };
 
 export async function fetchProfile(token: string): Promise<UserProfile> {

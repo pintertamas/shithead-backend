@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect } from "react";
 import { useLocation } from "react-router-dom";
 import { useAuth } from "../auth/useAuth";
 import { useServerTableSettings } from "../data/queries";
+import { signInHasTables } from "../lib/signInDesign";
 import { applyTableSettings, useShownLook, type TableDesign } from "../lib/tableLook";
 
 // Also colours the phone's status bar where it isn't see-through (Android).
@@ -25,7 +26,7 @@ export default function LookTheme() {
     if (themed && design === "round") root.dataset.lookColor = color;
     else delete root.dataset.lookColor;
     const bar = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-    if (bar) bar.content = signIn ? "#1d0b06" : design === "round" && color === "night" ? "#0d2219" : PAGE[design];
+    if (bar) bar.content = signIn ? (signInHasTables() ? "#1d0b06" : PAGE.classic) : design === "round" && color === "night" ? "#0d2219" : PAGE[design];
   }, [design, color, signIn]);
 
   return null;

@@ -1,10 +1,11 @@
 import type { ComponentType } from "react";
+import { loadSignInDesign } from "./lib/signInDesign";
 
 // Dynamic import() for every lazily loaded screen. routes.tsx and lib/prefetch.ts both go through these, so a
 // prefetched module is the one the route later renders (the module cache makes repeat calls free).
 export const routeLoaders = {
-  login: () => import("./screens/Login"),
-  callback: () => import("./auth/authCallback"),
+  login: () => loadSignInDesign(true).then(() => import("./screens/Login")),
+  callback: () => loadSignInDesign(false).then(() => import("./auth/authCallback")),
   games: () => import("./screens/Games"),
   leaderboard: () => import("./screens/Leaderboard"),
   profile: () => import("./screens/Profile"),

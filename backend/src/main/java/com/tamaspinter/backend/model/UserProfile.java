@@ -33,6 +33,8 @@ public class UserProfile {
     private String leaderboardPk;
     @Getter(AccessLevel.NONE)
     private Boolean blocked;
+    @Getter(AccessLevel.NONE)
+    private Boolean tester;
     /**
      * True only on a bot type's rating row (id {@code bot-type-<TYPE>}); null on every user row.
      */
@@ -71,6 +73,15 @@ public class UserProfile {
         return blocked;
     }
 
+    /**
+     * Set by an admin: this player gets the extra tables while they are in test. A missing attribute means no; it is
+     * written only via UpdateItem in {@code UserProfileRepository#setTester}, never by profile saves.
+     */
+    @DynamoDbAttribute("tester")
+    public Boolean getTester() {
+        return tester;
+    }
+
     @DynamoDbAttribute("bot")
     public Boolean getBot() {
         return bot;
@@ -82,7 +93,7 @@ public class UserProfile {
     }
 
     /**
-     * Returns a copy without the block flag, so a full-item save can never overwrite it.
+     * Returns a copy without the block and tester flags, so a full-item save can never overwrite them.
      * Used together with an UpdateItem that ignores null attributes.
      */
     public UserProfile withoutBlockedFlag() {

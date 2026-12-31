@@ -30,6 +30,7 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 @Repository
 public class UserProfileRepository {
@@ -60,7 +61,7 @@ public class UserProfileRepository {
     }
 
     /**
-     * Saves profile fields with UpdateItem and never writes the admin block flag.
+     * Saves profile fields with UpdateItem and never writes the admin's block and tester flags.
      */
     public void save(UserProfile user) {
         if (user.getLeaderboardPk() == null || user.getLeaderboardPk().isBlank()) {
@@ -78,14 +79,29 @@ public class UserProfileRepository {
      * @return false when no user row exists for the id
      */
     public boolean setBlocked(String userId, boolean blocked) {
+        return setFlag(userId, "blocked", blocked);
+    }
+
+    /**
+     * Sets (tester = true) or removes (tester = false) the {@code tester} attribute.
+     *
+     * @return false when no user row exists for the id
+     */
+    public boolean setTester(String userId, boolean tester) {
+        return setFlag(userId, "tester", tester);
+    }
+
+    private boolean setFlag(String userId, String name, boolean on) {
+        String field = "#" + name;
+        String value = ":" + name;
         UpdateItemRequest.Builder request = UpdateItemRequest.builder()
                 .tableName(tableName)
                 .key(Map.of("user_id", AttributeValue.fromS(userId)))
-                .updateExpression(blocked ? "SET #blocked = :blocked" : "REMOVE #blocked")
+                .updateExpression(on ? "SET " + field + " = " + value : "REMOVE " + field)
                 .conditionExpression("attribute_exists(user_id)")
-                .expressionAttributeNames(Map.of("#blocked", "blocked"));
-        if (blocked) {
-            request.expressionAttributeValues(Map.of(":blocked", AttributeValue.fromBool(true)));
+                .expressionAttributeNames(Map.of(field, name));
+        if (on) {
+            request.expressionAttributeValues(Map.of(value, AttributeValue.fromBool(true)));
         }
         try {
             dynamoClient.updateItem(request.build());
@@ -146,18 +162,18 @@ public class UserProfileRepository {
         }
     }
 
-    /** The table design settings, or {@link TableSettings#DEFAULT} until an admin saves some. */
-    public TableSettings tableSettings() {
+    /** The table design settings, or empty until an admin saves some. */
+    public Optional<TableSettings> tableSettings() {
         Map<String, AttributeValue> row = dynamoClient.getItem(GetItemRequest.builder()
                 .tableName(tableName)
                 .key(Map.of("user_id", AttributeValue.fromS(TABLE_SETTINGS_ID)))
                 .consistentRead(true)
                 .build()).item();
         if (row == null || row.isEmpty()) {
-            return TableSettings.DEFAULT;
+            return Optional.empty();
         }
-        return new TableSettings(row.get("extra_tables").bool(), new TableSettings.Look(
-                row.get("default_design").s(), row.get("default_color").s(), row.get("default_modern").s()));
+        return Optional.of(new TableSettings(row.get("mode").s(), new TableSettings.Look(
+                row.get("default_design").s(), row.get("default_color").s(), row.get("default_modern").s())));
     }
 
     public void saveTableSettings(TableSettings settings) {
@@ -165,7 +181,7 @@ public class UserProfileRepository {
                 .tableName(tableName)
                 .item(Map.of(
                         "user_id", AttributeValue.fromS(TABLE_SETTINGS_ID),
-                        "extra_tables", AttributeValue.fromBool(settings.extraTables()),
+                        "mode", AttributeValue.fromS(settings.mode()),
                         "default_design", AttributeValue.fromS(settings.defaultLook().design()),
                         "default_color", AttributeValue.fromS(settings.defaultLook().color()),
                         "default_modern", AttributeValue.fromS(settings.defaultLook().modern())))

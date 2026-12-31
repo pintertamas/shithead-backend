@@ -12,9 +12,12 @@ profile. It changes the table and the menus. A pick is kept on the device (`lib/
 | Modern, 3D | Midnight felt, walnut, gold | Modern's layout, plus `styles/table-arena.css` and the scene in `components/arena/` |
 | Classic (starting default) | One | The original table and menus: `GameTable.tsx`, `ResultsPanel.tsx`, `styles/game.css` |
 
-**Admin settings** (Admin page, "Tables"): the extra tables on or off, and the default for players who haven't picked one.
-Off means everyone sees Classic and nobody sees the choice. A player's own pick stays on their device and counts again once
-the tables are back on. The settings come with `GET /profile`: a player sees a change after reopening the app, or within about
+**Admin settings** (Admin page, "Tables"): who gets the extra tables, and the default for those who haven't picked one.
+Off is nobody, Test (the starting mode) is the testers, Prod is everyone. An admin ticks "Tester" next to a player. Whoever
+doesn't get them sees Classic and no choice. A player's own pick stays on their device and counts again once they get the
+tables back. The sign-in page shows the mix of all designs only in Prod and the original page until then
+(`lib/signInDesign.ts`, `styles/login-tables.css` and `styles/login.css`): the player isn't known there yet, so testers see
+the original too. What a player gets comes with `GET /profile`: a player sees a change after reopening the app, or within about
 five minutes of coming back to it.
 
 All game rules, requests and timers live in `GameTable.tsx` and `useResults`. A design only draws. Chat stays mounted when
@@ -99,7 +102,7 @@ option of Modern, as Night green is of Round; the code calls it `arena`.
 
 ## Sign-in screens
 
-A slice of every design side by side, each with a card from it, behind a plain Oxblood panel (`Login.tsx`, `login.css`).
+A slice of every design side by side, each with a card from it, behind a plain Oxblood panel (`Login.tsx`, `login-tables.css`).
 They look the same whatever design is chosen.
 
 ## Adding a colour or a design

@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { saveAuth, loadAuth } from "./useAuth";
 import { requestLoginSound } from "../lib/fartSound";
+import { signInHasTables } from "../lib/signInDesign";
 import { SignInBands } from "../screens/Login";
-import "../styles/login.css";
 
 const domain = import.meta.env.VITE_COGNITO_DOMAIN;
 const clientId = import.meta.env.VITE_COGNITO_CLIENT_ID;
@@ -87,6 +87,7 @@ async function runCodeExchange(code: string): Promise<ExchangeResult> {
 
 export default function AuthCallback() {
   const navigate = useNavigate();
+  const withTables = signInHasTables();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -200,8 +201,8 @@ export default function AuthCallback() {
   if (errorMsg) {
     return (
       <main className="auth-screen fade-in">
-        <SignInBands />
-        <section className="auth-panel" role="alert" aria-labelledby="auth-error-title">
+        {withTables && <SignInBands />}
+        <section className={withTables ? "auth-panel" : "auth-panel glass"} role="alert" aria-labelledby="auth-error-title">
           <p className="login-kicker">Shithead</p>
           <span className="auth-error-mark" aria-hidden="true">!</span>
           <h1 id="auth-error-title" className="auth-title">We could not sign you in</h1>
@@ -216,8 +217,8 @@ export default function AuthCallback() {
 
   return (
     <main className="auth-screen fade-in">
-      <SignInBands />
-      <section className="auth-panel" role="status" aria-live="polite">
+      {withTables && <SignInBands />}
+      <section className={withTables ? "auth-panel" : "auth-panel glass"} role="status" aria-live="polite">
         <p className="login-kicker">Shithead</p>
         <span className="auth-spinner" aria-hidden="true" />
         <h1 className="auth-title">Signing you in...</h1>

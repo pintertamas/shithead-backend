@@ -9,7 +9,7 @@ export type TableColor = "oxblood" | "night";
 export type ModernDesign = "modern" | "arena";
 /** `color` and `modern` keep the last choice for Round and Modern while another table is in use. */
 export type TableLook = { design: TableDesign; color: TableColor; modern: ModernDesign };
-/** Set on the admin page for everyone. Without the extra tables everybody sees Classic; `defaultLook` is for players who never picked. */
+/** What the server gives this player, by the admin's settings. Without the extra tables they see Classic; `defaultLook` is for players who never picked. */
 export type TableSettings = { extraTables: boolean; defaultLook: TableLook };
 
 const DESIGNS: TableDesign[] = ["round", "oldschool", "modern", "chunky", "arena", "classic"];
@@ -26,7 +26,7 @@ function toLook(saved?: Partial<TableLook> | null): TableLook {
 }
 
 function toSettings(saved?: Partial<TableSettings> | null): TableSettings {
-  return { extraTables: saved?.extraTables !== false, defaultLook: toLook(saved?.defaultLook) };
+  return { extraTables: saved?.extraTables === true, defaultLook: toLook(saved?.defaultLook) };
 }
 
 function readSaved<T>(key: string): T | null {
@@ -61,7 +61,7 @@ export function commitLook(next: TableLook) {
   notify();
 }
 
-/** The admin's settings, as they come with the profile. */
+/** What this player gets, as it comes with the profile. */
 export function applyTableSettings(next: TableSettings) {
   const latest = toSettings(next);
   if (JSON.stringify(latest) === JSON.stringify(settings)) return;

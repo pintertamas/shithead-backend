@@ -1,13 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AdminUser } from "../api/admin";
+import type { AdminTableSettings, AdminUser, TableMode } from "../api/admin";
 import { clearAllGames } from "../api/profile";
 import { useAuth } from "../auth/useAuth";
 import ErrorAlert, { SuccessAlert } from "../components/ErrorAlert";
 import { AdminRowsSkeleton } from "../components/Skeleton";
 import { TablePicker } from "../components/TableSwitcher";
-import { invalidateGames, useAdminUsersQuery, useSaveTableSettingsMutation, useSetUserBlockedMutation } from "../data/queries";
-import { useTableSettings, type TableSettings } from "../lib/tableLook";
-import "../styles/rule-list.css";
+import { invalidateGames, useAdminUsersQuery, useProfileQuery, useSaveTableSettingsMutation, useSetUserBlockedMutation, useSetUserTesterMutation } from "../data/queries";
 import "../styles/admin.css";
 import "../styles/admin-mobile.css";
 import "../styles/admin-user-email.css";
@@ -21,6 +19,7 @@ export default function Admin() {
   const ownId = useMemo(() => subjectOf(token), [token]);
   const usersQuery = useAdminUsersQuery(token);
   const blockMutation = useSetUserBlockedMutation(token);
+  const testerMutation = useSetUserTesterMutation(token);
   const users: AdminUser[] = usersQuery.data ?? [];
   const loading = usersQuery.isPending;
   const [error, setError] = useState<string | null>(null);
@@ -88,6 +87,15 @@ export default function Admin() {
     }
   };
 
+  const changeTester = async (user: AdminUser, tester: boolean) => {
+    setError(null);
+    try {
+      await testerMutation.mutateAsync({ userId: user.userId, tester });
+    } catch (cause) {
+      setError(messageOf(cause, "Couldn't change the testers."));
+    }
+  };
+
   const handleClearGames = async () => {
     if (confirmationText !== "DELETE") return;
     setError(null);
@@ -115,7 +123,7 @@ export default function Admin() {
       <header className="lobby-welcome">
         <div>
           <h1>Admin</h1>
-          <p>Review players and block accounts that break the rules.</p>
+          <p>Review players, block accounts that break the rules and choose who tests new tables.</p>
         </div>
       </header>
 
@@ -174,6 +182,16 @@ export default function Admin() {
                       </span>
                     </td>
                     <td data-label="Action" className="admin-action-cell">
+                      <label className="admin-tester">
+                        <input
+                          type="checkbox"
+                          aria-label={`Tester: ${user.username || user.userId}`}
+                          checked={user.tester}
+                          disabled={testerMutation.isPending}
+                          onChange={(event) => void changeTester(user, event.target.checked)}
+                        />
+                        Tester
+                      </label>
                       {user.blocked ? (
                         <button
                           className="button secondary admin-action"
@@ -228,7 +246,7 @@ export default function Admin() {
         </>
       )}
 
-      <TableSettingsCard token={token} onError={setError} onNotice={setNotice} />
+      <TableSettingsCard token={token} users={usersQuery.data} onError={setError} onNotice={setNotice} />
 
       <section className="glass card admin-maintenance" aria-labelledby="admin-maintenance-title">
         <h3 className="title" id="admin-maintenance-title">Game Maintenance</h3>
@@ -296,19 +314,38 @@ export default function Admin() {
   );
 }
 
+const MODES: { mode: TableMode; name: string; saved: string }[] = [
+  { mode: "off", name: "Off", saved: "Extra tables are off. Everyone plays on Classic." },
+  { mode: "test", name: "Test", saved: "Extra tables are in test. Only testers get them." },
+  { mode: "prod", name: "Prod", saved: "Extra tables are on for everyone." }
+];
+
+function modeText(mode: TableMode, users?: AdminUser[]): string {
+  if (mode === "off") return "Everyone plays on Classic. Players get their own table back when you turn this on again.";
+  if (mode === "prod") return "Every player can use the extra tables, and the sign-in page shows the new design.";
+  const rule = "Only testers can use the extra tables. Everyone else plays on Classic.";
+  if (!users) return rule;
+  const testers = users.filter((user) => user.tester).map((user) => user.username || "(no nickname)");
+  return `${rule} ${testers.length ? `Testers now: ${testers.join(", ")}.` : "There are no testers yet. Tick Tester next to a player above."}`;
+}
+
 type TableSettingsCardProps = {
   token: string;
+  /** Missing until the list has loaded. */
+  users?: AdminUser[];
   onError: (message: string | null) => void;
   onNotice: (message: string | null) => void;
 };
 
-/** The extra tables on or off, and the table for players who haven't picked one. Nothing changes for players until Save. */
-function TableSettingsCard({ token, onError, onNotice }: TableSettingsCardProps) {
-  const saved = useTableSettings();
+/** Who gets the extra tables, and the table for those who haven't picked one. Nothing changes for players until Save. */
+function TableSettingsCard({ token, users, onError, onNotice }: TableSettingsCardProps) {
+  const saved = useProfileQuery(token).data?.tableSettings;
   const saveMutation = useSaveTableSettingsMutation(token);
-  const [draft, setDraft] = useState<TableSettings | null>(null);
+  const [draft, setDraft] = useState<AdminTableSettings | null>(null);
   const settings = draft ?? saved;
   const saving = saveMutation.isPending;
+
+  if (!settings) return null;
 
   const save = async () => {
     onError(null);
@@ -316,7 +353,7 @@ function TableSettingsCard({ token, onError, onNotice }: TableSettingsCardProps)
     try {
       await saveMutation.mutateAsync(settings);
       setDraft(null);
-      onNotice(settings.extraTables ? "Table settings saved." : "Extra tables are off. Everyone plays on Classic.");
+      onNotice(MODES.find(({ mode }) => mode === settings.mode)!.saved);
     } catch (cause) {
       onError(messageOf(cause, "Couldn't save the table settings."));
     }
@@ -325,27 +362,24 @@ function TableSettingsCard({ token, onError, onNotice }: TableSettingsCardProps)
   return (
     <section className="glass card admin-maintenance" aria-labelledby="admin-tables-title">
       <h3 className="title" id="admin-tables-title">Tables</h3>
-      <label className="admin-switch">
-        <span>Extra tables</span>
-        <input
-          className="rules-toggle"
-          type="checkbox"
-          role="switch"
-          checked={settings.extraTables}
-          disabled={saving}
-          onChange={(event) => setDraft({ ...settings, extraTables: event.target.checked })}
-        />
-      </label>
-      {settings.extraTables ? (
+      <fieldset className="admin-modes" disabled={saving}>
+        <legend>Extra tables</legend>
+        {MODES.map(({ mode, name }) => (
+          <label key={mode}>
+            <input type="radio" name="table-mode" checked={settings.mode === mode} onChange={() => setDraft({ ...settings, mode })} />
+            <span>{name}</span>
+          </label>
+        ))}
+      </fieldset>
+      <p className="admin-dialog-text">{modeText(settings.mode, users)}</p>
+      {settings.mode !== "off" && (
         <>
-          <p className="admin-dialog-text">Default table, for players who haven't picked one themselves.</p>
+          <p className="admin-dialog-text admin-default-table">Default table, for those who haven't picked one themselves.</p>
           <TablePicker look={settings.defaultLook} onPick={(defaultLook) => setDraft({ ...settings, defaultLook })} />
         </>
-      ) : (
-        <p className="admin-dialog-text">Everyone plays on Classic. Players get their own table back when you turn this on again.</p>
       )}
       <button className="button" type="button" onClick={save} disabled={!draft || saving}>
-        {saving ? "Saving…" : "Save for everyone"}
+        {saving ? "Saving…" : "Save"}
       </button>
     </section>
   );

@@ -47,7 +47,10 @@ public class ApiRoutes {
         rest("GET", "/admin/users", account.accountManagement());
         rest("POST", "/admin/users/{userId}/block", account.accountManagement());
         rest("POST", "/admin/users/{userId}/unblock", account.accountManagement());
+        rest("PUT", "/admin/users/{userId}/tester", account.accountManagement());
+        rest("DELETE", "/admin/users/{userId}/tester", account.accountManagement());
         rest("PUT", "/admin/tables", account.accountManagement());
+        rest("GET", "/tables", account.accountManagement());
         rest("GET", "/games", account.accountManagement());
         rest("POST", "/games/{sessionId}/voice-token", voice.voiceToken());
         rest("POST", "/games/{sessionId}/decks", game.raiseDecks());

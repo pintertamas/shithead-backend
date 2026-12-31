@@ -85,7 +85,20 @@
 
 .admin-maintenance .button { margin-top: 8px; }
 
-.admin-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; font-weight: 600; cursor: pointer; }
+.admin-modes { display: flex; min-width: 0; margin: 0 0 12px; padding: 0; border: 0; }
+.admin-modes legend { margin-bottom: 8px; padding: 0; font-weight: 600; }
+.admin-modes label { position: relative; flex: 1; max-width: 140px; cursor: pointer; }
+.admin-modes input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.admin-modes span { display: grid; place-items: center; min-height: 44px; border: 1px solid var(--card-border); font-weight: 600; }
+.admin-modes label + label span { border-left: 0; }
+.admin-modes label:first-of-type span { border-radius: 12px 0 0 12px; }
+.admin-modes label:last-of-type span { border-radius: 0 12px 12px 0; }
+.admin-modes input:checked + span { background: var(--rt-act, var(--accent)); color: var(--rt-act-ink, #1b1b1b); }
+.admin-modes input:focus-visible + span { outline: 3px solid var(--ink); outline-offset: 2px; }
+.admin-maintenance .admin-dialog-text.admin-default-table { margin-top: 12px; }
+
+.admin-tester { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; margin-right: 12px; font-size: 14px; white-space: nowrap; cursor: pointer; }
+.admin-tester input { width: 20px; height: 20px; margin: 0; accent-color: var(--rt-act, var(--accent)); cursor: pointer; }
 .admin-maintenance .table-picker + .button { margin-top: 20px; }
 
 .visually-hidden {

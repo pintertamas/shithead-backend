@@ -349,7 +349,7 @@ html[data-look="chunky"]:not([data-table]) {
   .rules-toggle:checked { border-color: #46a302; background: #58cc02; }
   .rules-toggle:checked::before { background: #fff; }
   .chat-fab { box-shadow: inset 0 -4px 0 var(--rt-act-edge); }
-  .table-tile-picture { box-shadow: 0 0 0 2px #e5e5e5; }
+  .table-tile input:not(:checked) + .table-tile-picture { box-shadow: 0 0 0 2px #e5e5e5; }
   .lobby-action-icon :is([fill="#264b36"], [fill="#244832"]) { stroke: #1899d6; }
 
   @media (max-width: 650px) {
