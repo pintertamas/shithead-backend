@@ -19,11 +19,15 @@ public record TableSettings(String mode, Look defaultLook) {
     private static final Set<String> COLORS = Set.of("oxblood", "night");
     private static final Set<String> MODERNS = Set.of("modern", "arena");
 
-    /** The same three fields as {@code TableLook} in the frontend's {@code lib/tableLook.ts}. */
+    /**
+     * The same three fields as {@code TableLook} in the frontend's {@code lib/tableLook.ts}.
+     */
     public record Look(String design, String color, String modern) {
     }
 
-    /** What one player gets to know: {@code TableSettings} in the frontend's {@code lib/tableLook.ts}. */
+    /**
+     * What one player gets to know: {@code TableSettings} in the frontend's {@code lib/tableLook.ts}.
+     */
     public record PlayerTables(boolean extraTables, Look defaultLook) {
     }
 
