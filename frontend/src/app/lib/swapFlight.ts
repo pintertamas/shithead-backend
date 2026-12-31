@@ -19,7 +19,7 @@ import { prefersReducedMotion } from "./tableAnimations";
 export const SWAP_FLIGHT_MS = 420;
 /** Same curve as the play animations in lib/tableAnimations.ts. */
 const EASING = "cubic-bezier(0.22, 0.8, 0.3, 1)";
-const OWN_CARD_SELECTOR = ".game-seat-own [data-swap-card]";
+const OWN_CARD_SELECTOR = ".game-seat-own [data-swap-card], [data-own-cards] [data-swap-card]";
 
 export type SwapZone = "hand" | "faceUp";
 /** A viewer card: its zone, its index inside that zone (DOM order) and its identity (suit|value|rule). */
@@ -75,7 +75,7 @@ export function planSwapFlights(
 function cardRefs(elements: HTMLElement[]): SwapCardRef[] {
   const counts: Record<SwapZone, number> = { hand: 0, faceUp: 0 };
   return elements.map((element) => {
-    const zone: SwapZone = element.closest(".playing-hand") ? "hand" : "faceUp";
+    const zone: SwapZone = element.closest(".playing-hand, [data-own-cards='hand']") ? "hand" : "faceUp";
     return { zone, index: counts[zone]++, id: element.dataset.swapCard ?? "" };
   });
 }
@@ -86,6 +86,11 @@ function ownCardElements(board: HTMLElement): HTMLElement[] {
 
 function boxOf(element: Element): SwapBox {
   const rect = element.getBoundingClientRect();
+  // Round table cards are tilted, which makes their bounding box larger than the card: use the card's own size.
+  if (element instanceof HTMLElement && element.matches("button.rt-card")) {
+    const { offsetWidth: width, offsetHeight: height } = element;
+    return { left: rect.left + (rect.width - width) / 2, top: rect.top + (rect.height - height) / 2, width, height };
+  }
   return { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
 }
 
@@ -136,12 +141,12 @@ function cancelFlightsOn(flights: Set<Flight>, real: HTMLElement) {
  * take the board's sizes: its corner and centre numbers came out smaller than the real card's and jumped to full size
  * when the copy was removed at the end of the flight.
  */
-const CARD_SIZE_PROPERTIES = ["--card-w", "--card-h", "--card-corner-fs", "--card-center-fs"];
+const CARD_SIZE_PROPERTIES = ["--card-w", "--card-h", "--card-corner-fs", "--card-center-fs", "--cw"];
 
 /** A plain copy of a face-up card: same markup, colour hook and sizes, no selection state, and not focusable or read out. */
 function createCopy(real: HTMLElement): HTMLElement {
   const copy = document.createElement("div");
-  copy.className = "playing-card face-up-card";
+  copy.className = real.classList.contains("rt-card") ? real.className.replace(" is-selected", "") : "playing-card face-up-card";
   copy.setAttribute("aria-hidden", "true");
   const label = real.getAttribute("aria-label");
   if (label) copy.setAttribute("aria-label", label.replace(/, selected$/, ""));

@@ -5,6 +5,7 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.tamaspinter.backend.entity.GameSessionEntity;
+import com.tamaspinter.backend.model.TableSettings;
 import com.tamaspinter.backend.model.UserProfile;
 import com.tamaspinter.backend.repository.GameSessionRepository;
 import com.tamaspinter.backend.repository.UserProfileRepository;
@@ -50,6 +51,7 @@ public class AccountManagementFunctionConfig {
     );
 
     private static final Pattern BLOCK_ROUTE = Pattern.compile(".*/admin/users/([^/]+)/(block|unblock)");
+    private static final Pattern TESTER_ROUTE = Pattern.compile(".*/admin/users/([^/]+)/tester");
 
     private final GameSessionRepository sessionRepo;
     private final UserProfileRepository userRepo;
@@ -98,8 +100,14 @@ public class AccountManagementFunctionConfig {
         if ("POST".equals(method)) {
             return dispatchPost(path, claims);
         }
-        if ("PUT".equals(method) && path.endsWith("/profile")) {
-            return updateProfile(req, claims);
+        Matcher testerRoute = TESTER_ROUTE.matcher(path);
+        if (testerRoute.matches()) {
+            return hasAdminGroup(claims)
+                    ? adminUsers.setTester(testerRoute.group(1), "PUT".equals(method))
+                    : adminRequired();
+        }
+        if ("PUT".equals(method)) {
+            return dispatchPut(req, path, claims);
         }
         if (isOwnAccountDeletion(method, path)) {
             return deleteAccount(claims);
@@ -125,6 +133,9 @@ public class AccountManagementFunctionConfig {
         if (path.endsWith("/profile")) {
             return readProfile(claims);
         }
+        if (path.endsWith("/tables")) {
+            return publicTables();
+        }
         if (path.endsWith("/games")) {
             return gameBrowse.listOpenGames();
         }
@@ -147,6 +158,17 @@ public class AccountManagementFunctionConfig {
         return corsResponse(404);
     }
 
+    private APIGatewayProxyResponseEvent dispatchPut(
+            APIGatewayProxyRequestEvent req, String path, Map<String, Object> claims) {
+        if (path.endsWith("/profile")) {
+            return updateProfile(req, claims);
+        }
+        if (path.endsWith("/admin/tables")) {
+            return hasAdminGroup(claims) ? saveTableSettings(req) : adminRequired();
+        }
+        return corsResponse(404);
+    }
+
     private APIGatewayProxyResponseEvent adminRequired() {
         return corsResponse(403, "{\"message\":\"Administrator access is required for this action.\"}");
     }
@@ -154,14 +176,51 @@ public class AccountManagementFunctionConfig {
     private APIGatewayProxyResponseEvent readProfile(Map<String, Object> claims) {
         String userId = (String) claims.get("sub");
         UserProfile profile = profileService.getOrCreateProfile(userId, claims);
-        Map<String, Object> result = Map.of(
-                "username", profile.getUsername(),
-                "canClearGames", hasAdminGroup(claims));
+        Map<String, Object> result = new HashMap<>();
+        result.put("username", profile.getUsername());
+        boolean admin = hasAdminGroup(claims);
+        result.put("canClearGames", admin);
+        addTableSettings(result, Boolean.TRUE.equals(profile.getTester()), admin);
         try {
             return corsResponse(200, mapper.writeValueAsString(result));
         } catch (JsonProcessingException e) {
             log.error("Profile serialization failed", e);
             return corsResponse(500);
+        }
+    }
+
+    /**
+     * What this player gets, and for admins the settings themselves. Left out when they can't be read: the profile still
+     * loads and the app keeps what it last saw.
+     */
+    private void addTableSettings(Map<String, Object> result, boolean tester, boolean admin) {
+        try {
+            TableSettings settings = userRepo.tableSettings().orElse(TableSettings.DEFAULT);
+            result.put("tables", settings.forPlayer(tester));
+            if (admin) {
+                result.put("tableSettings", settings);
+            }
+        } catch (SdkException e) {
+            log.warn("Could not read the table settings", e);
+        }
+    }
+
+    /** Needs no sign-in, so it says no more than the sign-in page needs: whether everyone has the extra tables. */
+    private APIGatewayProxyResponseEvent publicTables() {
+        boolean everyone = userRepo.tableSettings().orElse(TableSettings.DEFAULT).forPlayer(false).extraTables();
+        return corsResponse(200, "{\"everyone\":" + everyone + "}");
+    }
+
+    private APIGatewayProxyResponseEvent saveTableSettings(APIGatewayProxyRequestEvent req) {
+        try {
+            TableSettings settings = mapper.readValue(req.getBody(), TableSettings.class);
+            if (settings == null || !settings.valid()) {
+                return corsResponse(400, "{\"message\":\"Choose a table from the list.\"}");
+            }
+            userRepo.saveTableSettings(settings);
+            return corsResponse(200, mapper.writeValueAsString(settings));
+        } catch (JsonProcessingException | IllegalArgumentException e) {
+            return corsResponse(400, "{\"message\":\"Choose a table from the list.\"}");
         }
     }
 

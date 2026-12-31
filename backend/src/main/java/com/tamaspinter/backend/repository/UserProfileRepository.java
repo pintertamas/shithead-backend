@@ -1,6 +1,7 @@
 package com.tamaspinter.backend.repository;
 
 import com.tamaspinter.backend.bot.BotType;
+import com.tamaspinter.backend.model.TableSettings;
 import com.tamaspinter.backend.model.UserProfile;
 import com.tamaspinter.backend.service.EloService;
 import org.springframework.beans.factory.annotation.Value;
@@ -21,6 +22,7 @@ import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
 import software.amazon.awssdk.services.dynamodb.model.DeleteItemRequest;
+import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.PutItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.UpdateItemRequest;
 
@@ -28,12 +30,15 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 @Repository
 public class UserProfileRepository {
     public static final String LEADERBOARD_PARTITION = "global";
     /** Rating a bot type starts with, like a new player. */
     public static final double BOT_START_RATING = 1000.0;
+    /** One row for all players. No username and no leaderboard_pk, so it is on no index. */
+    private static final String TABLE_SETTINGS_ID = "__table_settings";
     private final DynamoDbTable<UserProfile> table;
     private final DynamoDbEnhancedClient enhancedClient;
     private final UsernameReservationRepository usernameRepository;
@@ -56,7 +61,7 @@ public class UserProfileRepository {
     }
 
     /**
-     * Saves profile fields with UpdateItem and never writes the admin block flag.
+     * Saves profile fields with UpdateItem and never writes the admin's block and tester flags.
      */
     public void save(UserProfile user) {
         if (user.getLeaderboardPk() == null || user.getLeaderboardPk().isBlank()) {
@@ -74,14 +79,29 @@ public class UserProfileRepository {
      * @return false when no user row exists for the id
      */
     public boolean setBlocked(String userId, boolean blocked) {
+        return setFlag(userId, "blocked", blocked);
+    }
+
+    /**
+     * Sets (tester = true) or removes (tester = false) the {@code tester} attribute.
+     *
+     * @return false when no user row exists for the id
+     */
+    public boolean setTester(String userId, boolean tester) {
+        return setFlag(userId, "tester", tester);
+    }
+
+    private boolean setFlag(String userId, String name, boolean on) {
+        String field = "#" + name;
+        String value = ":" + name;
         UpdateItemRequest.Builder request = UpdateItemRequest.builder()
                 .tableName(tableName)
                 .key(Map.of("user_id", AttributeValue.fromS(userId)))
-                .updateExpression(blocked ? "SET #blocked = :blocked" : "REMOVE #blocked")
+                .updateExpression(on ? "SET " + field + " = " + value : "REMOVE " + field)
                 .conditionExpression("attribute_exists(user_id)")
-                .expressionAttributeNames(Map.of("#blocked", "blocked"));
-        if (blocked) {
-            request.expressionAttributeValues(Map.of(":blocked", AttributeValue.fromBool(true)));
+                .expressionAttributeNames(Map.of(field, name));
+        if (on) {
+            request.expressionAttributeValues(Map.of(value, AttributeValue.fromBool(true)));
         }
         try {
             dynamoClient.updateItem(request.build());
@@ -140,6 +160,32 @@ public class UserProfileRepository {
         } catch (ConditionalCheckFailedException e) {
             return false;
         }
+    }
+
+    /** The table design settings, or empty until an admin saves some. */
+    public Optional<TableSettings> tableSettings() {
+        Map<String, AttributeValue> row = dynamoClient.getItem(GetItemRequest.builder()
+                .tableName(tableName)
+                .key(Map.of("user_id", AttributeValue.fromS(TABLE_SETTINGS_ID)))
+                .consistentRead(true)
+                .build()).item();
+        if (row == null || row.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(new TableSettings(row.get("mode").s(), new TableSettings.Look(
+                row.get("default_design").s(), row.get("default_color").s(), row.get("default_modern").s())));
+    }
+
+    public void saveTableSettings(TableSettings settings) {
+        dynamoClient.putItem(PutItemRequest.builder()
+                .tableName(tableName)
+                .item(Map.of(
+                        "user_id", AttributeValue.fromS(TABLE_SETTINGS_ID),
+                        "mode", AttributeValue.fromS(settings.mode()),
+                        "default_design", AttributeValue.fromS(settings.defaultLook().design()),
+                        "default_color", AttributeValue.fromS(settings.defaultLook().color()),
+                        "default_modern", AttributeValue.fromS(settings.defaultLook().modern())))
+                .build());
     }
 
     /** All rows of the users table, including username claim rows (callers filter those out). */

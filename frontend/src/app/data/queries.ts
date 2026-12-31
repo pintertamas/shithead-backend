@@ -2,7 +2,7 @@ import { queryOptions, useMutation, useQuery, type QueryClient } from "@tanstack
 import { fetchProfile, updateProfile, type UserProfile } from "../api/profile";
 import { fetchGlobalLeaderboard, fetchSessionLeaderboard, type LeaderboardEntry } from "../api/leaderboard";
 import { fetchOpenGames, type OpenGame } from "../api/games";
-import { fetchAdminUsers, setUserBlocked, type AdminUser } from "../api/admin";
+import { fetchAdminUsers, saveTableSettings, setUserBlocked, setUserTester, type AdminTableSettings, type AdminUser } from "../api/admin";
 import { keys } from "./keys";
 import { queryClient } from "./queryClient";
 import { userKeyFromToken } from "./userKey";
@@ -74,6 +74,16 @@ export function useProfileQuery(token: string) {
   return useQuery({ ...profileQueryOptions(token), enabled: Boolean(userKeyFromToken(token)) });
 }
 
+/** What the admin's table settings give this player. Comes with the profile. Asks again on every start, so a change shows after a reload. */
+export function useServerTableSettings(token: string) {
+  return useQuery({
+    ...profileQueryOptions(token),
+    enabled: Boolean(userKeyFromToken(token)),
+    refetchOnMount: "always",
+    select: (profile) => profile.tables,
+  }).data;
+}
+
 export function useGlobalLeaderboardQuery<T = LeaderboardEntry[]>(
   token: string,
   select?: (rows: LeaderboardEntry[]) => T,
@@ -119,24 +129,55 @@ export function useUpdateProfileMutation(token: string) {
   });
 }
 
+export function useSaveTableSettingsMutation(token: string) {
+  return useMutation({
+    mutationFn: (settings: AdminTableSettings) => saveTableSettings(token, settings),
+    onSuccess: async (tableSettings) => {
+      const { queryKey } = profileQueryOptions(token);
+      await queryClient.cancelQueries({ queryKey });
+      queryClient.setQueryData(queryKey, (profile) => profile && { ...profile, tableSettings });
+      // What the admin gets on their own tables depends on whether they are a tester.
+      await queryClient.invalidateQueries({ queryKey });
+    },
+  });
+}
+
 type BlockChange = { userId: string; blocked: boolean };
+type TesterChange = { userId: string; tester: boolean };
 
 export function useSetUserBlockedMutation(token: string) {
-  const adminKey = adminUsersQueryOptions(token).queryKey;
   return useMutation({
     mutationFn: ({ userId, blocked }: BlockChange) => setUserBlocked(token, userId, blocked),
-    onMutate: async ({ userId, blocked }: BlockChange) => {
+    ...adminUserUpdate<BlockChange>(token),
+  });
+}
+
+export function useSetUserTesterMutation(token: string) {
+  const update = adminUserUpdate<TesterChange>(token);
+  return useMutation({
+    mutationFn: ({ userId, tester }: TesterChange) => setUserTester(token, userId, tester),
+    ...update,
+    // The admin may have changed themselves, and what they get comes with their profile.
+    onSettled: () => Promise.all([update.onSettled(), queryClient.invalidateQueries({ queryKey: profileQueryOptions(token).queryKey })]),
+  });
+}
+
+/** Shows the change in the user list at once, takes it back on an error, and reads the list again when it settles. */
+function adminUserUpdate<Change extends { userId: string } & Partial<AdminUser>>(token: string) {
+  const adminKey = adminUsersQueryOptions(token).queryKey;
+  return {
+    onMutate: async (change: Change) => {
       await queryClient.cancelQueries({ queryKey: adminKey });
       const previous = queryClient.getQueryData<AdminUser[]>(adminKey);
       queryClient.setQueryData<AdminUser[]>(adminKey, (rows) =>
-        rows?.map((row) => (row.userId === userId ? { ...row, blocked } : row)));
+        rows?.map((row) => (row.userId === change.userId ? { ...row, ...change } : row)));
       return { previous };
     },
-    onError: (_error, _vars, context) => {
+    onError: (_error: Error, _change: Change, context?: { previous?: AdminUser[] }) => {
       if (context?.previous) queryClient.setQueryData(adminKey, context.previous);
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: adminKey }),
-  });
+  };
 }
 
 // Create, join, and game clearing all change the open games list.

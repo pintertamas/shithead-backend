@@ -1,5 +1,5 @@
 /*
- * Admin user list with two columns: "User" (name, email, id, then ELO and status on one line) and "Action" (button only).
+ * Admin user list with two columns: "User" (name, email, id, then ELO and status on one line) and "Action" (Tester and the button).
  * Imported after admin.css and admin-mobile.css, so these rules win where they overlap.
  */
 
@@ -30,14 +30,14 @@
 .admin-table tbody { --admin-row-height: 112px; }
 
 @media (min-width: 701px) {
-  /* The Action column is only as wide as its button. */
+  /* The Action column is only as wide as its controls. */
   .admin-table th:last-child,
   .admin-table td[data-label="Action"] { width: 1%; white-space: nowrap; }
 }
 
-/* Phones (<=700px): each user is a card with the User cell on the left and the button on the right. */
+/* Phones (<=700px): each user is a card with the User cell on the left and Tester above the button on the right. */
 @media (max-width: 700px) {
-  .admin-table tbody { --admin-row-height: 88px; }
+  .admin-table tbody { --admin-row-height: 102px; }
   .admin-table tbody .admin-row { height: auto; min-height: var(--admin-row-height); }
 
   .admin-table tr {
@@ -45,6 +45,9 @@
     grid-template-areas: "user action";
   }
   .admin-table td[data-label="User"] { display: block; grid-area: user; }
+
+  .admin-action-cell .admin-tester { display: flex; margin: 0 0 4px; }
+  .admin-action-cell .admin-action { width: 100%; }
 
   .admin-email { margin-top: 1px; font-size: 12px; }
   .admin-meta { margin-top: 4px; font-size: 12px; gap: 2px 10px; }

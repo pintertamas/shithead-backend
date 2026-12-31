@@ -11,7 +11,7 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * Admin user listing and blocking. Blocking persists the flag first, then performs best-effort
+ * Admin user listing, blocking and the tester group. Blocking persists the flag first, then performs best-effort
  * cleanup of the user's connections and unstarted lobbies.
  */
 @Slf4j
@@ -21,6 +21,7 @@ public class AdminUserService {
 
     static final String CLAIM_ROW_PREFIX = "__username__#";
     static final String VOICE_ROW_PREFIX = "__voice_";
+    static final String TABLE_ROW_PREFIX = "__table_";
 
     private final UserProfileRepository userRepo;
     private final UserConnectionService connections;
@@ -38,7 +39,11 @@ public class AdminUserService {
      * One row of the admin user list. {@code email} is null until the profile has been written
      * with an email claim.
      */
-    public record AdminUserView(String userId, String username, String email, double eloScore, boolean blocked) {
+    public record AdminUserView(String userId, String username, String email, double eloScore, boolean blocked,
+                                boolean tester) {
+        public AdminUserView(String userId, String username, String email, double eloScore, boolean blocked) {
+            this(userId, username, email, eloScore, blocked, false);
+        }
     }
 
     public List<AdminUserView> listUsers() {
@@ -66,6 +71,11 @@ public class AdminUserService {
         return new BlockResult(BlockOutcome.UPDATED, disconnectQuietly(targetId), removeFromLobbiesQuietly(targetId));
     }
 
+    /** Adds the player to the testers or takes them out; false when there is no such player. */
+    public boolean setTester(String targetId, boolean tester) {
+        return !EloService.isBotTypeId(targetId) && userRepo.setTester(targetId, tester);
+    }
+
     private int disconnectQuietly(String userId) {
         try {
             return connections.disconnectUser(userId);
@@ -84,11 +94,11 @@ public class AdminUserService {
         }
     }
 
-    /** Profiles only: skips username claim rows and voice bookkeeping rows (usage, open markers). */
+    /** Profiles only: skips username claim rows, voice bookkeeping rows (usage, open markers) and the table settings. */
     private static boolean isUserRow(UserProfile profile) {
         String userId = profile.getUserId();
         return userId != null && !userId.startsWith(CLAIM_ROW_PREFIX) && !userId.startsWith(VOICE_ROW_PREFIX)
-                && !EloService.isBotTypeId(userId);
+                && !userId.startsWith(TABLE_ROW_PREFIX) && !EloService.isBotTypeId(userId);
     }
 
     private static AdminUserView toView(UserProfile profile) {
@@ -97,6 +107,7 @@ public class AdminUserService {
                 profile.getUsername(),
                 profile.getEmail(),
                 profile.getEloScore(),
-                Boolean.TRUE.equals(profile.getBlocked()));
+                Boolean.TRUE.equals(profile.getBlocked()),
+                Boolean.TRUE.equals(profile.getTester()));
     }
 }

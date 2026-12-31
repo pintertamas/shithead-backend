@@ -1,0 +1,69 @@
+/* The 3D table. The scene (components/arena) is drawn behind the page. It follows the seats and cards laid out here, so
+   those are kept in place but not painted. Without 3D nothing is hidden and the table shows flat, laid out like Modern. */
+
+/* data-look comes first in the selector, so these win over table-modern.css whichever file loads first. */
+html[data-look][data-table="arena"] .rt-page {
+  --lk-cta: linear-gradient(#ffd56e, #e8952a);
+  font-family: var(--lk-font);
+
+  h1, h2, .rt-you strong, .rt-seat-name, .rt-seat-count, .rt-rule, .rt-main, .rt-outline { font-style: normal; }
+  .rt-main, .rt-outline, :is(.rt-main, .rt-outline):active:not(:disabled) { transform: none; }
+  .rt-main, .rt-outline, .rt-results-pill { border-radius: 12px; font-size: 21px; }
+  .rt-main { box-shadow: inset 0 1px 0 #fff3c4, 0 3px 0 #8a4a10, 0 8px 22px rgba(0, 0, 0, 0.5); }
+  .rt-main:disabled { box-shadow: none; }
+  .rt-outline { border: 1px solid rgba(240, 196, 100, 0.55); background: rgba(12, 12, 20, 0.72); }
+  .rt-results-pill { transform: translateX(-50%); }
+  .rt-you strong { font-size: 19px; font-weight: 800; }
+  .rt-you span, .rt-latest { font-size: 14px; }
+
+  .rt-board { isolation: isolate; }
+  .rt-scene { position: absolute; z-index: -2; inset: calc(var(--safe-top) * -1) calc(var(--safe-right) * -1) calc(var(--safe-bottom) * -1) calc(var(--safe-left) * -1); overflow: hidden; pointer-events: none; }
+  .rt-scene canvas { display: block; }
+  /* The hand and the header lie over the scene, so it darkens towards both. */
+  [data-scene] .rt-scene::after { position: absolute; inset: 0; background: linear-gradient(rgba(5, 5, 10, 0.72), transparent 17%, transparent 58%, rgba(5, 5, 10, 0.86) 74%); content: ""; }
+
+  .rt-felt { margin-top: 20px; }
+  @media (max-height: 700px) { &.is-phone .rt-felt { margin: 8px 0; } }
+  .rt-seat-name { font-size: 19px; font-weight: 800; }
+  &.is-phone .rt-seat .rt-seat-name { font-size: 15px; }
+  .rt-seat-count, &.is-phone .rt-seat-count { font-size: 14px; }
+  .rt-seat:not(.is-turn) .rt-seat-name, .rt-draw, .rt-starter { text-shadow: 0 1px 3px #000, 0 0 8px rgba(0, 0, 0, 0.8); }
+  .rt-turn h1 { font-size: 34px; }
+  &.is-phone .rt-turn h1 { font-size: 24px; }
+  &.is-phone .is-setup .rt-turn h1 { font-size: 18px; }
+  .rt-starter select { background: rgba(10, 10, 16, 0.85); }
+  .rt-side { background: var(--lk-panel); }
+  .rt-log h2, .rt-side .chat-heading { font-size: 24px; font-style: normal; font-weight: 800; }
+  .rt-log-list li { font-size: 17px; }
+  .rt-starter, .rt-starter select, .rt-starter-pick .rt-seat-name { font-size: 17px; }
+
+  .rt-card, .table-fx .playing-card { background: linear-gradient(160deg, #fffdf6, #ece4d2); }
+  .rt-card.has-rule, .rt-stack .rt-card.has-rule { background: linear-gradient(150deg, #ffe9b0, #f0b94a); }
+  .rt-hand .rt-card { box-shadow: 0 0 0 1px #b8934a, 0 10px 22px rgba(0, 0, 0, 0.55); }
+  .rt-rule > span { background: #3b1c08; }
+  .rt-back, .table-fx .playing-card.face-down-card { border-color: #e9c877; background: radial-gradient(circle, #e9c877 0 16%, transparent 17%), radial-gradient(#a01c36, #4a0a1c); }
+
+  /* Drawn by the scene. */
+  [data-scene] {
+    .rt-felt::before { display: none; }
+    .rt-watcher, .rt-avatar { background: none; box-shadow: none; }
+    .rt-felt :is(.rt-card, .rt-back) { border-color: transparent; background: none; box-shadow: none; }
+    .rt-felt .rt-card > * { visibility: hidden; }
+    .rt-felt .rt-pile .rt-card { transform: none; }
+    .rt-seat.is-turn > button { background: none; }
+  }
+}
+
+/* Outside .rt-page: the sheets, the chat and the shithead screen. */
+html[data-look][data-table="arena"] {
+  .rt-sheet { background: var(--lk-panel); }
+  .rt-sheet h2 { font-size: 24px; font-style: normal; font-weight: 800; }
+  :is(.chat-panel, .chat-sheet) :is(.chat-empty, .chat-hint, .chat-text, .chat-author, .chat-input) { font-family: var(--lk-font); }
+
+  .rt-results { background: radial-gradient(70% 34% at 50% 26%, rgba(255, 150, 50, 0.34), transparent), linear-gradient(#17131d, #07070c); }
+  .rt-results h1, .rt-results .rt-main, .rt-results .rt-outline { font-style: normal; }
+  .rt-results h1 .rt-loser { font-size: clamp(66px, 12vh, 104px); transform: none; }
+  .rt-results h1 .rt-loser.is-long { font-size: 46px; line-height: 0.95; }
+  .rt-results .rt-king-frame::before { background: radial-gradient(#1c5a78, #0c2230 70%); box-shadow: 0 0 60px rgba(255, 150, 50, 0.45); }
+  .rt-results .rt-confetti i:nth-child(3n) { background: #c21f3a; }
+}

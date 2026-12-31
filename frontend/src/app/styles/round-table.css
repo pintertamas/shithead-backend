@@ -1,0 +1,515 @@
+/* The table that Round, Old-school, Modern and Chunky share (components/round), drawn as Round. The other three add
+   their own stylesheet (table-*.css). Colours come from looks.css. GameTable sets data-table on <html>, because the
+   chat, dialogs and toasts are drawn outside the page. See design.md. */
+
+/* ---------- Page ---------- */
+
+.rt-page {
+  --gutter: 16px;
+  min-height: var(--app-h);
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+}
+
+.rt-page button { font-family: inherit; }
+.rt-page h1, .rt-page h2, .rt-sheet h2 { margin: 0; font-weight: 900; line-height: 1.12; text-wrap: balance; }
+.rt-quiet { margin: 0; color: var(--rt-dim); font-size: 16px; }
+
+.rt-board {
+  --mini: min(66px, 12cqh);
+  --own: min(88px, 15.5cqh);
+  --hand: clamp(72px, calc(var(--fit-h) * 0.135), 122px);
+  --pile: min(150px, 26cqh);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: max(620px, var(--fit-h));
+  padding: 12px 32px 16px;
+}
+
+.rt-bar { display: flex; flex: none; align-items: center; gap: 4px; height: 52px; }
+.rt-you { flex: 1; min-width: 0; }
+.rt-you strong, .rt-you span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rt-you strong { font-size: 18px; line-height: 1.2; }
+.rt-you span { font-size: 14px; }
+
+.rt-icon, .rt-bar .nudge-button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.rt-chat-gap { flex: none; width: 44px; }
+
+/* ---------- Buttons ---------- */
+
+.rt-main, .rt-outline {
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: 24px;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.rt-main { border: 0; background: var(--rt-act); color: var(--rt-act-ink); }
+.rt-outline { border: 2px solid currentColor; background: transparent; color: inherit; }
+.rt-main:disabled, .rt-outline:disabled { opacity: 0.55; cursor: default; }
+.rt-main:active:not(:disabled), .rt-outline:active:not(:disabled) { transform: scale(0.97); }
+
+.rt-board button:focus-visible, .rt-board select:focus-visible, .rt-sheet button:focus-visible, .rt-results button:focus-visible,
+.rt-results-pill:focus-visible, .rt-log-list:focus-visible { outline: 3px solid var(--rt-act); outline-offset: 3px; }
+.rt-board .rt-card:focus-visible, .rt-board .rt-back:focus-visible { outline-color: var(--rt-ink); outline-offset: 5px; }
+
+/* ---------- Cards. Everything scales from --cw, the card's width. ---------- */
+
+.rt-card, .rt-back, .rt-page .table-fx .playing-card {
+  position: relative;
+  display: block;
+  flex: none;
+  box-sizing: border-box;
+  width: var(--cw);
+  height: calc(var(--cw) * 1.4);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: calc(var(--cw) * 0.11);
+  background: #fff;
+  color: var(--rt-black);
+  font-family: inherit;
+  text-align: left;
+  box-shadow: 0 0 0 1px rgba(10, 25, 18, 0.28);
+}
+
+.rt-card.is-red, .rt-page .table-fx .playing-card.red-card { color: var(--rt-red); }
+
+.rt-page .rt-card .playing-card-corner, .rt-sheet .rt-card .playing-card-corner, .rt-page .table-fx .playing-card-corner {
+  position: absolute;
+  inset: calc(var(--cw) * 0.07) auto auto calc(var(--cw) * 0.08);
+  font-size: calc(var(--cw) * 0.29);
+  font-weight: 700;
+  line-height: 0.95;
+  text-align: left;
+  letter-spacing: 0;
+}
+
+.rt-card .playing-card-corner-opposite, .rt-page .table-fx .playing-card-corner-opposite { display: none; }
+
+.rt-page .rt-card .playing-card-center, .rt-sheet .rt-card .playing-card-center, .rt-page .table-fx .playing-card-center {
+  position: absolute;
+  inset: auto calc(var(--cw) * 0.08) calc(var(--cw) * 0.05) auto;
+  font-size: calc(var(--cw) * 0.52);
+  line-height: 1;
+  transform: none;
+}
+
+.rt-back, .rt-page .table-fx .playing-card.face-down-card {
+  border: max(2px, calc(var(--cw) * 0.045)) solid #fff;
+  background: radial-gradient(circle, var(--rt-act) 0 17%, var(--rt-back) 18%);
+}
+
+button.rt-card, button.rt-back { cursor: pointer; }
+.rt-board .is-selected { box-shadow: 0 0 0 4px var(--rt-act); }
+.rt-board .rt-card.is-selected { background: color-mix(in srgb, var(--rt-act) 72%, #fff); }
+.rt-page .table-fx { --cw: 100px; }
+.rt-page .table-fx .playing-card { box-shadow: 0 8px 16px rgba(0, 0, 0, 0.35); }
+.rt-page .table-fx-card, .rt-page .table-fx > .rt-card { position: absolute; }
+
+.rt-stacks, .rt-own { display: flex; justify-content: center; gap: 2px; }
+.rt-stack { position: relative; flex: none; width: var(--cw); height: calc(var(--cw) * 1.4 + max(5px, var(--cw) * 0.09)); }
+.rt-stack > * { position: absolute; left: 0; }
+.rt-stack > .rt-back { bottom: 0; }
+.rt-stack > .rt-card { top: 0; }
+
+/* Special cards and player pictures: every design but Round. */
+.rt-rule { position: absolute; inset: auto 0 calc(var(--cw) * 0.06) calc(var(--cw) * 0.08); display: grid; gap: calc(var(--cw) * 0.03); justify-items: end; font-size: calc(var(--cw) * 0.17); font-weight: 700; line-height: 1.1; }
+.rt-rule svg { width: calc(var(--cw) * 0.44); height: calc(var(--cw) * 0.44); margin-right: calc(var(--cw) * 0.08); }
+.rt-rule > span { justify-self: start; }
+.rt-stack .rt-rule, .is-dense .rt-rule { display: none; }
+.rt-card.has-rule .playing-card-center { display: none; }
+:is(.rt-stack, .is-dense) .rt-card.has-rule .playing-card-center { display: block; }
+
+/* The picture sits above the name with the number of cards in hand on its edge. Without room for it, name and number share a line. */
+.rt-seat-head { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, max-content) max-content minmax(0, 1fr); align-items: center; row-gap: 2px; width: 100%; }
+.rt-seat-head .rt-seat-name { grid-column: 2; }
+.rt-seat-head .rt-avatar { display: var(--faces, none); grid-column: 1 / -1; justify-self: center; width: var(--face); height: var(--face); }
+.rt-seat-count.is-ready { background: #2f9e5b; color: #fff; }
+.rt-seat-head .rt-seat-name { min-width: 0; }
+.rt-seat-count { margin-left: 4px; box-sizing: border-box; min-width: 1.5em; padding: 0.1em 0.3em; border-radius: 0.35em; font-size: 15px; font-weight: 800; line-height: 1.2; text-align: center; font-variant-numeric: tabular-nums; }
+.rt-avatar { display: grid; flex: none; place-items: center; box-sizing: border-box; font-style: normal; background-position: center; background-size: cover; background-repeat: no-repeat; }
+.rt-avatar:is([data-face="0"], [data-face="5"]) { background-image: url("../assets/tables/face-1.webp"); }
+.rt-avatar:is([data-face="1"], [data-face="6"]) { background-image: url("../assets/tables/face-2.webp"); }
+.rt-avatar:is([data-face="2"], [data-face="7"]) { background-image: url("../assets/tables/face-3.webp"); }
+.rt-avatar:is([data-face="3"], [data-face="8"]) { background-image: url("../assets/tables/face-4.webp"); }
+.rt-avatar:is([data-face="4"], [data-face="9"]) { background-image: url("../assets/tables/face-5.webp"); }
+.rt-avatar[data-face="5"] { filter: hue-rotate(65deg); }
+.rt-avatar[data-face="6"] { filter: hue-rotate(-28deg) saturate(1.3); }
+.rt-avatar[data-face="7"] { filter: hue-rotate(-75deg) brightness(1.1); }
+.rt-avatar[data-face="8"] { filter: hue-rotate(60deg); }
+.rt-avatar[data-face="9"] { filter: grayscale(1) brightness(1.1); }
+
+/* ---------- Felt and seats ---------- */
+
+.rt-felt {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 380px;
+  margin: 14px 0 12px;
+  border-radius: 240px;
+  background: var(--rt-felt);
+  color: #fff;
+  box-shadow: 0 0 0 6px var(--rt-rim);
+  container-type: size;
+}
+
+.rt-seats { display: contents; }
+/* The minimum keeps the turn marker around a top seat clear of the table edge. */
+.rt-seat { position: absolute; top: max(14px, var(--y) + 2%); width: max(184px, var(--mini) * 3 + 18px); }
+.rt-seat-top { left: var(--x); transform: translateX(-50%); }
+.rt-seat-side { left: 3%; }
+.rt-seat-side.is-right { right: 3%; left: auto; }
+
+.rt-seat > button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 4px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* A long name is shortened, but a number at its end stays, so "Beginner Bot 1" and "Beginner Bot 2" differ. */
+.rt-seat-name { display: flex; max-width: 100%; font-size: 19px; font-weight: 700; line-height: 1.15; white-space: pre; }
+.rt-seat-name > :first-child { overflow: hidden; text-overflow: ellipsis; }
+.rt-seat-name > :last-child:not(:first-child) { flex: none; }
+.rt-seat-status { font-size: 16px; line-height: 1.1; white-space: nowrap; }
+.rt-seat .rt-stacks { --cw: calc(var(--mini) * 3 / var(--stacks)); gap: 5px; }
+/* Everyone's table cards, yours included, show one large number and one suit. */
+.rt-page .rt-stack .rt-card .playing-card-corner { height: 1em; overflow: hidden; font-size: calc(var(--cw) * 0.56); line-height: 1; letter-spacing: -0.06em; }
+.rt-page .rt-stack .rt-card .playing-card-center { font-size: calc(var(--cw) * 0.54); }
+.rt-seat.is-turn > button { background: var(--rt-act); color: var(--rt-act-ink); }
+.rt-seat.is-speaking > button { box-shadow: 0 0 0 3px #8df0b4; }
+.rt-seat-own.is-turn { border-radius: 24px; box-shadow: 0 0 0 3px var(--rt-act); }
+.rt-turn.is-speaking h1 { text-decoration: underline 4px #8df0b4; text-underline-offset: 6px; }
+.rt-seat.is-out > button { opacity: 0.75; }
+
+.rt-page .chat-bubble { top: calc(100% + 4px); bottom: auto; }
+.rt-page .chat-bubble::after { top: auto; bottom: 100%; border: 6px solid transparent; border-top: 0; border-bottom-color: #fff; }
+.rt-page .chat-bubble-text { background: #fff; color: #1b1b1b; font-size: 15px; }
+.rt-seat-side .chat-bubble { max-width: 130px; }
+
+.rt-arrow {
+  position: absolute;
+  right: 15%;
+  bottom: 12%;
+  height: 20cqh;
+  fill: none;
+  stroke: var(--rt-act);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.is-mirrored .rt-arrow { right: auto; left: 15%; transform: scaleX(-1); }
+
+/* ---------- Middle of the table ---------- */
+
+.rt-centre {
+  position: absolute;
+  top: 19%;
+  bottom: 3%;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  transform: translateX(-50%);
+}
+
+.has-top-middle .rt-centre { top: 35%; }
+.rt-board.has-top-middle { min-height: max(700px, var(--fit-h)); }
+.is-phone .rt-board.has-top-middle { min-height: max(560px, var(--fit-h)); }
+.has-top-middle { --pile: min(120px, 19cqh); --own: min(70px, 12.5cqh); }
+.rt-middle { display: flex; flex-direction: column; min-width: 196px; align-items: center; gap: 14px; }
+
+.rt-pile { --cw: var(--pile); position: relative; width: var(--pile); height: calc(var(--pile) * 1.4); padding: 0; border: 0; border-radius: calc(var(--pile) * 0.11); background: transparent; color: inherit; cursor: pointer; }
+.rt-pile .rt-card { position: absolute; inset: 0 auto auto 0; }
+.rt-pile-under { transform: rotate(-7deg); }
+.rt-pile-top { transform: rotate(3deg); }
+.rt-pile.is-split { width: calc(var(--pile) * 1.45); }
+.rt-pile.is-split .rt-card { transform: none; }
+.rt-pile.is-split .rt-pile-top { left: calc(var(--pile) * 0.45); }
+.rt-pile-empty { border: 2px dashed rgba(255, 255, 255, 0.55); cursor: default; }
+
+.rt-pile-count {
+  position: absolute;
+  top: -12px;
+  right: -14px;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 16px;
+  background: var(--rt-act);
+  color: var(--rt-act-ink);
+  font-size: 17px;
+  font-weight: 700;
+  box-shadow: 0 0 0 3px var(--rt-felt);
+}
+
+.rt-draw { --cw: min(68px, 13cqh); display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 16px; font-weight: 700; white-space: nowrap; }
+.rt-draw-empty { box-sizing: border-box; width: var(--cw); height: calc(var(--cw) * 1.4); border: 2px dashed rgba(255, 255, 255, 0.55); border-radius: calc(var(--cw) * 0.11); }
+.rt-middle .rt-draw { position: absolute; top: 46%; right: calc(100% + 40px); }
+.is-mirrored .rt-middle .rt-draw { right: auto; left: calc(100% + 40px); }
+.rt-own { --cw: var(--own); gap: 8px; }
+
+.rt-starter { display: flex; align-items: center; gap: 12px; margin: 0; font-size: 17px; font-weight: 700; }
+.rt-starter-pick { position: relative; display: block; }
+.rt-starter-pick .rt-seat-name { position: absolute; top: 0; right: 30px; left: 12px; align-items: center; max-width: none; height: 44px; font-size: 17px; pointer-events: none; }
+.rt-starter-pick svg { position: absolute; top: 15px; right: 10px; pointer-events: none; }
+/* The name on top is the visible label: the browser's own would cut the number off. */
+.rt-starter select { box-sizing: border-box; width: 190px; height: 44px; padding: 0 12px; border: 2px solid var(--rt-ink); border-radius: 18px; background: var(--rt-felt); color: transparent; font: inherit; appearance: none; }
+.rt-starter option { background: var(--rt-felt); color: var(--rt-ink); }
+.is-phone .rt-starter select { width: 150px; }
+
+/* ---------- Your hand ---------- */
+
+.rt-seat-own { display: grid; flex: none; grid-template-columns: minmax(170px, 1fr) minmax(0, 620px) minmax(170px, 1fr); gap: 16px; align-items: center; padding: 0 20px; }
+.rt-turn { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
+.rt-turn h1 { font-size: 36px; overflow-wrap: anywhere; }
+.is-setup .rt-turn h1 { font-size: 26px; }
+/* Play sits in the centre right above the hand. Its row stays when it's hidden, so the table keeps its size. */
+.rt-board:not(.is-setup) .rt-seat-own { grid-template: ". play ." 48px "turn hand pick" auto / minmax(170px, 1fr) minmax(0, 620px) minmax(170px, 1fr); gap: 0 16px; padding-top: 10px; }
+.rt-board:not(.is-setup) .rt-turn { grid-area: turn; }
+.rt-board:not(.is-setup) .rt-hand { grid-area: hand; }
+.rt-play-button { grid-area: play; justify-self: center; width: 180px; }
+.rt-pick { grid-area: pick; justify-self: end; }
+.rt-turn p { margin: 8px 0 0; color: var(--rt-dim); font-size: 16px; }
+.rt-page .rt-turn .chat-bubble { top: auto; bottom: calc(100% + 8px); left: 0; transform: none; animation: none; }
+.rt-page .rt-turn .chat-bubble::after { top: 100%; bottom: auto; left: 24px; border: 6px solid transparent; border-top-color: #fff; border-bottom: 0; }
+
+.rt-hand { --cw: var(--hand); position: relative; height: calc(var(--hand) * 1.4 + 48px); }
+
+.rt-hand.is-fan > .rt-card {
+  --step: min(var(--cw) * var(--spread), (100% - var(--cw) * 1.28) / max(1, var(--n) - 1));
+  position: absolute;
+  top: 30px;
+  left: calc(50% + var(--i) * var(--step) - var(--cw) / 2);
+  transform: translateY(var(--dip)) rotate(var(--r));
+  transform-origin: 50% 100%;
+}
+.rt-hand.is-fan > .rt-card.is-selected { transform: translateY(calc(var(--dip) - 18px)) rotate(var(--r)); }
+
+.rt-hand.is-rows { --cw: calc(var(--hand) * 0.8); }
+.rt-hand.is-rows.is-dense { --cw: calc(var(--hand) * 0.64); }
+.rt-hand.is-rows > .rt-card {
+  --step: min(var(--cw) * 0.7, (100% - var(--cw)) / max(1, var(--n) - 1));
+  position: absolute;
+  top: calc(14px + var(--row) * (var(--hand) * 1.4 + 30px - var(--cw) * 1.4) / max(1, var(--rows) - 1));
+  left: calc(50% - (var(--step) * (var(--n) - 1) + var(--cw)) / 2 + var(--i) * var(--step));
+}
+/* Overlapping rows: a raised or outlined card would cover the row above and be cut by its neighbours, so only the fill changes. */
+.rt-board .rt-hand.is-rows > .rt-card.is-selected { box-shadow: 0 0 0 1px rgba(10, 25, 18, 0.45); }
+/* Three rows or more: every row shows its number and suit, so the hand grows into the table, then scrolls. */
+.rt-hand.is-rows.is-dense { --row-step: calc(var(--cw) * 0.64); height: calc(var(--cw) * 1.4 + (var(--rows) - 1) * var(--row-step) + 24px); max-height: calc(var(--fit-h) * 0.42); overflow: hidden auto; overscroll-behavior: contain; }
+.rt-hand.is-rows.is-dense > .rt-card { top: calc(14px + var(--row) * var(--row-step)); }
+.rt-page .rt-hand.is-dense .rt-card .playing-card-corner { left: calc(var(--cw) * 0.05); letter-spacing: -0.12em; }
+.rt-hand > .rt-card { transition: transform 0.16s ease-out; }
+
+.rt-hand.is-table { display: grid; place-items: center; color: var(--rt-dim); font-size: 18px; }
+.rt-hand .rt-own { --cw: calc(var(--hand) * 0.95); gap: 16px; }
+.rt-hand .rt-own .is-selected { transform: translateY(-10px); }
+.rt-setup-actions { display: flex; flex-direction: column; gap: 12px; }
+
+/* ---------- Notices ---------- */
+
+.rt-flip { --cw: 96px; position: absolute; top: 38%; left: 50%; z-index: 15; display: grid; justify-items: center; gap: 10px; padding: 18px 24px; border-radius: 22px; background: var(--rt-panel); font-size: 20px; font-weight: 700; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5); transform: translate(-50%, -50%); animation: rt-pop 0.3s cubic-bezier(0.2, 0.7, 0.2, 1); }
+@keyframes rt-pop { from { opacity: 0; transform: translate(-50%, -50%) scale(0.85); } }
+
+/* ---------- Sheets ---------- */
+
+.rt-sheet { position: fixed; inset: auto 0 0; box-sizing: border-box; width: 100%; max-width: none; max-height: 82%; margin: 0; padding: 0; overflow: auto; border: 0; border-radius: 24px 24px 0 0; background: var(--rt-panel); color: var(--rt-ink); font-family: inherit; overscroll-behavior: contain; }
+.rt-sheet::backdrop { background: rgba(0, 0, 0, 0.58); }
+.rt-sheet[open] { animation: rt-sheet-in 0.25s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.rt-sheet-body { padding: 14px 16px calc(28px + var(--safe-bottom)); }
+.rt-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.rt-sheet-head h2 { min-width: 0; font-size: 24px; overflow-wrap: anywhere; }
+.rt-sheet-cards { --cw: 78px; display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+@keyframes rt-sheet-in { from { opacity: 0; transform: translateY(40px); } }
+
+/* ---------- Log and chat ---------- */
+
+.rt-log h2 { font-size: 20px; }
+.rt-log-list { margin: 8px 0 0; padding: 0; list-style: none; }
+.rt-log-list li { padding: 7px 0; font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
+
+.rt-side .chat-panel { box-sizing: border-box; height: 380px; padding: 18px 20px 20px; border: 0; border-top: 1px solid var(--rt-line); border-radius: 0; background: transparent; box-shadow: none; backdrop-filter: none; }
+.rt-side .chat-heading { padding: 0; font-size: 20px; font-weight: 900; letter-spacing: 0; }
+html[data-table] .chat-sheet { border: 0; border-radius: 24px 24px 0 0; background: var(--rt-panel); backdrop-filter: none; }
+html[data-table] .chat-sheet-title { font-family: inherit; font-size: 24px; font-weight: 900; letter-spacing: 0; }
+html[data-table] .chat-sheet-close { width: 44px; height: 44px; background: transparent; }
+html[data-table] :is(.chat-panel, .chat-sheet) :is(.chat-empty, .chat-hint, .chat-text, .chat-author) { font-size: 16px; }
+html[data-table] :is(.chat-panel, .chat-sheet) .chat-input { min-height: 44px; border: 1px solid var(--rt-dim); border-radius: 18px; background: transparent; color: inherit; font-size: 16px; }
+html[data-table] :is(.chat-panel, .chat-sheet) .chat-input::placeholder { color: var(--rt-dim); opacity: 1; }
+html[data-table] :is(.chat-panel, .chat-sheet) .chat-send { min-height: 44px; border-radius: 18px; box-shadow: none; color: var(--rt-act-ink); }
+html[data-table] :is(.chat-panel, .chat-sheet) .chat-send:disabled { background: transparent; border: 2px solid var(--rt-dim); color: var(--rt-dim); opacity: 1; }
+
+@media (min-width: 1000px) {
+  .rt-stage { display: grid; grid-template-columns: minmax(0, 1fr) 320px; }
+  .rt-side { position: sticky; top: 0; display: flex; flex-direction: column; box-sizing: border-box; height: calc(var(--fit-h) - 40px); min-height: 520px; margin: 20px 32px 20px 0; overflow: hidden; border-radius: 24px; background: var(--rt-panel); }
+  .rt-log { display: flex; flex: 1; flex-direction: column; min-height: 0; padding: 20px 20px 0; }
+  .rt-log-list { flex: 1; min-height: 0; overflow-y: auto; }
+}
+
+@media (min-width: 701px) and (max-width: 999px) {
+  .rt-side { margin: 0 32px 24px; border-radius: 24px; background: var(--rt-panel); }
+  .rt-log { padding: 20px; }
+  .rt-log-list { max-height: 180px; overflow-y: auto; }
+  .rt-board { --mini: min(54px, 8cqh); }
+  .rt-board:not(.is-crowded, .has-wide-top) .rt-felt { border-radius: 200px; }
+  .rt-seat { width: 172px; }
+  .rt-board:not(.has-top-middle) .rt-centre { top: 23%; }
+  .rt-board:not(.is-crowded) .rt-middle .rt-draw { top: auto; bottom: 0; }
+  .rt-seat-own { grid-template-columns: 150px minmax(0, 1fr) auto; }
+  .rt-seat-own:not(:has(.rt-setup-actions)) { grid-template-columns: 150px minmax(0, 1fr); }
+  .rt-board:not(.is-setup) .rt-seat-own { grid-template-columns: 130px minmax(0, 1fr) 130px; }
+  .rt-turn h1 { font-size: 25px; }
+}
+
+/* More than five opponents: smaller cards, so three seats fit down each side. */
+.is-crowded { --mini: min(44px, 7.8cqh); }
+.is-crowded .rt-felt { border-radius: 150px; }
+/* Three seats along the top reach the corners, so the corners are less round. */
+.has-wide-top .rt-felt { border-radius: 120px; }
+.is-crowded .rt-seat > button { gap: 3px; padding: 4px; }
+
+/* ---------- Phones ---------- */
+
+.is-phone .rt-board {
+  --mini: min(36px, 8.4cqh, (48cqw - 62px) / 3);
+  --own: min(46px, 11cqh);
+  --hand: min(92px, calc(var(--fit-h) * 0.118));
+  --pile: min(100px, 21.500cqh);
+  min-height: max(560px, var(--fit-h));
+  padding: 4px 10px 10px;
+}
+
+.is-phone .rt-bar { height: 44px; padding: 0 0 0 6px; gap: 0; }
+.is-phone .rt-you strong { font-size: 17px; }
+.is-phone .rt-you span { font-size: 13px; }
+.is-phone .rt-latest { flex: none; height: 20px; margin: 0 6px; overflow: hidden; color: var(--rt-dim); font-size: 14px; font-weight: 700; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
+.is-phone .rt-felt { min-height: 270px; margin: 10px 0 14px; border-radius: 80px; }
+.is-phone .rt-seat { top: max(9px, var(--y) + 1%); width: max(88px, var(--mini) * 3 + 6px); }
+.is-phone .rt-seat-side { left: 2%; }
+.is-phone .rt-seat-side.is-right { right: 2%; left: auto; }
+.is-phone .rt-seat > button { gap: 3px; padding: 5px 2px; }
+.is-phone .rt-seat .rt-seat-name { font-size: 14px; }
+.is-phone .rt-seat-status { font-size: 13px; }
+.is-phone .rt-seat .rt-stacks { gap: 2px; }
+.is-phone .rt-arrow { right: 4%; bottom: 18%; height: 20cqh; }
+.is-phone .is-mirrored .rt-arrow { right: auto; left: 4%; }
+
+.is-phone .rt-centre { top: 30%; bottom: 4%; }
+.is-phone .has-top-middle .rt-seat-top { width: 27.5cqw; }
+.is-phone .has-top-middle { --mini: min(31px, 7.4cqh, (27.5cqw - 6px) / 3); --pile: min(100px, 21.500cqh); --own: min(46px, 11cqh); }
+.is-phone .rt-middle { min-width: 150px; }
+.is-phone .rt-own { gap: 4px; }
+.is-phone .rt-draw { --cw: min(44px, 9.500cqh); font-size: 14px; }
+.is-phone .rt-middle .rt-draw { top: 70%; right: calc(100% + 24px); }
+.is-phone .is-mirrored .rt-middle .rt-draw { right: auto; left: calc(100% + 24px); }
+
+/* The sides are full, so the draw pile becomes one line under the pile. */
+.is-crowded .rt-middle { gap: 8px; }
+.rt-board.is-crowded .rt-middle .rt-draw { --cw: 16px; position: static; flex-direction: row; }
+.is-phone .is-crowded:not(.is-setup) { --own: min(42px, 11cqh); }
+.is-phone .is-crowded { --mini: max(5cqh, min(31px, (21.5cqh - 48px) / 1.4, (27.5cqw - 6px) / 3)); --pile: min(96px, 19cqh); }
+.is-phone .is-crowded .rt-felt { border-radius: 80px; }
+.is-phone .has-wide-top .rt-felt { border-radius: 54px; }
+.is-phone .is-crowded .rt-seat { width: 27.5cqw; }
+.is-phone .is-crowded .rt-middle { min-width: 0; }
+.is-phone .is-crowded .rt-seat > button { gap: 1px; padding: 3px 2px; }
+
+.is-phone .is-setup { --own: min(84px, 18cqh); --hand: min(88px, calc(var(--fit-h) * 0.11)); }
+.is-phone .is-setup .rt-own { gap: 8px; }
+.is-phone .is-setup.is-crowded { --own: min(52px, 14cqh, (96cqw - 55cqw - 20px) / 3); }
+.is-phone .is-setup .rt-draw { --cw: min(52px, 10cqh); }
+.is-phone .is-setup .rt-turn h1 { font-size: 18px; }
+.is-phone .is-setup .rt-hand { height: calc(var(--hand) * 1.4 + 42px); }
+.is-phone .is-setup.is-crowded .rt-draw { --cw: 24px; flex-direction: row; }
+.is-phone .is-setup.is-crowded .rt-starter { flex-direction: column; gap: 4px; }
+.is-phone .is-setup.is-crowded .rt-starter select { width: min(132px, 41cqw); }
+.is-phone .is-setup .rt-turn p { margin-top: 2px; }
+
+.is-phone .rt-seat-own { display: block; padding: 8px 6px 0; }
+.is-phone .rt-board:not(.is-setup) .rt-seat-own { display: grid; grid-template: "turn pick" 44px "play play" 48px "hand hand" auto / minmax(0, 1fr) auto; gap: 0; padding-top: 8px; }
+.is-phone .rt-turn { flex-direction: row; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 4px; }
+.is-phone .rt-turn h1 { min-width: 0; font-size: 25px; }
+.is-phone .rt-pick { min-height: 44px; margin-right: 4px; padding: 0 14px; font-size: 16px; }
+.is-phone .rt-hand { height: calc(var(--hand) * 1.4 + 52px); }
+.is-phone .rt-hand.is-fan > .rt-card { top: 28px; }
+.is-phone .rt-setup-actions { flex-direction: row; padding: 0 6px; }
+.is-phone .rt-setup-actions button { flex: 1; min-height: 52px; padding: 0 8px; border-radius: 18px; font-size: 17px; }
+
+/* Short screens: no room for a separate Play row, so it shares one with the heading and Pick up. */
+@media (max-height: 700px) {
+  .is-phone .rt-setup-actions button { min-height: 46px; }
+  .is-phone .is-setup { --own: min(56px, 14cqh); --hand: 54px; }
+  .is-phone .is-setup .rt-hand { height: calc(var(--hand) * 1.4 + 30px); }
+  .is-phone .is-setup .rt-hand.is-fan > .rt-card { top: 18px; }
+  .is-phone .is-setup .rt-turn h1 { font-size: 16px; }
+  .is-phone .is-setup .rt-latest { display: none; }
+  .is-phone .is-setup .rt-turn { min-height: 38px; }
+  .is-phone .rt-seat { top: max(7px, var(--y) + 1%); }
+  .is-phone .rt-felt, .is-phone .is-crowded .rt-felt { border-radius: 64px; }
+  .is-phone .has-wide-top .rt-felt { border-radius: 40px; }
+  .is-phone .rt-board:not(.is-setup) .rt-seat-own { grid-template: "turn play pick" 48px "hand hand hand" auto / minmax(0, 1fr) auto minmax(0, 1fr); }
+  .is-phone .rt-board:not(.is-setup) .rt-seat-own:not(.is-turn) .rt-turn { grid-column: 1 / -1; }
+  .is-phone .rt-board:not(.is-setup) .rt-seat-own.is-turn .rt-turn h1 { font-size: 19px; }
+  .is-phone .rt-play-button { width: 108px; padding: 0 6px; }
+  .is-phone .rt-pick { align-self: center; margin-right: 0; padding: 0 10px; }
+}
+
+@media (max-width: 480px) {
+  .is-phone .rt-starter { flex-direction: column; gap: 4px; }
+  .is-phone .is-setup:not(.is-crowded) .rt-draw { --cw: min(36px, 8cqh); }
+}
+
+@media (max-width: 340px) {
+  .is-phone .rt-starter select { width: 104px; padding: 0 8px; }
+  .is-phone .rt-arrow { bottom: 18%; }
+}
+
+/* The chat's floating button sits in the header, over .rt-chat-gap. */
+@media (max-width: 700px) {
+  html[data-table] .chat-fab { inset: calc(var(--safe-top) + 4px) calc(var(--safe-right) + 54px) auto auto; width: 44px; height: 44px; border: 0; border-radius: 14px; background: transparent; color: var(--rt-ink); box-shadow: none; }
+  html[data-table] .chat-fab svg { width: 24px; height: 24px; }
+  html[data-table] .chat-fab-voice svg { width: 11px; height: 11px; }
+  html[data-table] .chat-fab-badge { top: 0; right: 0; }
+  html[data-table] .chat-fab-voice { bottom: 2px; left: 2px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rt-hand > .rt-card { transition: none; }
+  .rt-sheet[open], .rt-flip { animation: none; }
+}

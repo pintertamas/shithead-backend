@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 import java.util.Map;
 
 /**
- * HTTP mapping for the admin user list and block/unblock routes. The caller checks the game-admin group.
+ * HTTP mapping for the admin user list, block/unblock and tester routes. The caller checks the game-admin group.
  */
 @Component
 @RequiredArgsConstructor
@@ -33,5 +33,11 @@ public class AdminUserHandler {
             case SELF_BLOCK_REFUSED -> JsonResponses.text(400, "{\"message\":\"You cannot block your own account.\"}");
             case NOT_FOUND -> JsonResponses.text(404, "{\"message\":\"User not found.\"}");
         };
+    }
+
+    public APIGatewayProxyResponseEvent setTester(String targetId, boolean tester) {
+        return adminUsers.setTester(targetId, tester)
+                ? JsonResponses.json(mapper, 200, Map.of("userId", targetId, "tester", tester))
+                : JsonResponses.text(404, "{\"message\":\"User not found.\"}");
     }
 }
